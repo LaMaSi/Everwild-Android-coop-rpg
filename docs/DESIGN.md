@@ -13,10 +13,14 @@ Working notes, updated as decisions are made. "Decided" means the designers appr
   this overlays the world. Menu panels open over the world area only.
 - On-screen controls use real multi-touch, so moving and pressing an action button work
   at the same time.
-- The world is split into **chunks**: bounded, scrollable areas (not huge). Each phone's
-  camera is centered on its own player. In co-op, both players must leave a chunk
-  before the chunk changes.
-- Chunks are generated once when first entered, then saved (persistent world).
+- The world is a graph of **islands** of different sizes (small about 48x48 tiles, medium
+  80x80, large 128x128), each with 1 to 6 exits, a biome (grassland, snowfield so far) and
+  several locations (towns, bandit camps, dungeon entrances). Only the current island is
+  loaded. Each phone's camera is centered on its own player.
+- Using an exit (or leaving a dungeon) is a loading screen, not a seamless sea.
+- In co-op, when one player uses an exit the other player gets a prompt asking whether to
+  leave too, wherever they are. (Details still open: see the multiplayer questions.)
+- Islands are generated once when first entered, then saved as seed plus changes.
 - Combat: simple top-down weapon swing first. Dodge and spells later. Not needed in the
   first build.
 - Death: placeholder overlay for now. Some resource loss is planned later.

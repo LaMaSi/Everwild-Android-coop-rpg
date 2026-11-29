@@ -8,7 +8,9 @@ extends Control
 ##   4. the control panel: d-pad on the left, action buttons on the right
 ## Menu panels open over the world area only.
 
-const ChunkScript = preload("res://scripts/world/chunk.gd")
+const IslandScript = preload("res://scripts/world/island.gd")
+const WorldGen = preload("res://scripts/world/world_gen.gd")
+const Biomes = preload("res://scripts/world/biomes.gd")
 const PlayerScript = preload("res://scripts/world/player.gd")
 const DPadScript = preload("res://scripts/ui/dpad.gd")
 const ActionButtonScript = preload("res://scripts/ui/action_button.gd")
@@ -52,6 +54,20 @@ var _active_panel := ""
 var _toast_label: Label
 var _toast_token := 0
 
+# The world: a graph of islands. Only the current island is loaded.
+var _world: Dictionary = {}
+var _island: Node2D
+var _island_id := 0
+var _viewport: SubViewport
+var _camera: Camera2D
+var _loading: ColorRect
+var _loading_label: Label
+var _debug_label: Label
+var _debug_timer := 0.0
+var _traveling := false
+var _arrived_at_msec := 0
+var _move_dir := Vector2.ZERO
+
 
 func _ready() -> void:
 	theme = UiTheme.build()
@@ -85,6 +101,8 @@ func _start_game() -> void:
 	column.add_child(_build_vitals_strip())
 	column.add_child(_build_menu_strip())
 	column.add_child(_build_controls_panel())
+	_build_loading_screen()
+	_enter_island(0, -1)
 
 
 # --- World ---------------------------------------------------------------
@@ -101,27 +119,19 @@ func _build_world_area() -> Control:
 	area.add_child(container)
 	container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var viewport := SubViewport.new()
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	container.add_child(viewport)
+	_viewport = SubViewport.new()
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	container.add_child(_viewport)
 
-	var chunk = ChunkScript.new()
-	viewport.add_child(chunk)
+	_world = WorldGen.generate_world(WorldGen.load_or_create_seed())
 
 	_player = PlayerScript.new()
 	_player.setup(str(_character.get("sprite_id", "adventurer")))
-	_player.position = chunk.spawn_point()
-	chunk.add_entity(_player)
 
-	var camera := Camera2D.new()
-	camera.zoom = Vector2(WORLD_ZOOM, WORLD_ZOOM)
-	camera.offset = Vector2(0, -14)
-	var bounds: Rect2 = chunk.bounds()
-	camera.limit_left = int(bounds.position.x)
-	camera.limit_top = int(bounds.position.y)
-	camera.limit_right = int(bounds.end.x)
-	camera.limit_bottom = int(bounds.end.y)
-	_player.add_child(camera)
+	_camera = Camera2D.new()
+	_camera.zoom = Vector2(WORLD_ZOOM, WORLD_ZOOM)
+	_camera.offset = Vector2(0, -14)
+	_player.add_child(_camera)
 
 	_toast_label = Label.new()
 	_toast_label.visible = false
@@ -132,6 +142,14 @@ func _build_world_area() -> Control:
 	_toast_label.add_theme_constant_override("outline_size", 5)
 	area.add_child(_toast_label)
 	_toast_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 10)
+
+	_debug_label = Label.new()
+	_debug_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_debug_label.add_theme_font_size_override("font_size", 10)
+	_debug_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_debug_label.add_theme_constant_override("outline_size", 3)
+	_debug_label.position = Vector2(6, 4)
+	area.add_child(_debug_label)
 
 	_build_panel(area)
 	return area
@@ -301,10 +319,19 @@ func _build_controls_panel() -> Control:
 func _on_dpad_direction(direction: Vector2) -> void:
 	# The player only receives a "move command". It never reads touch input
 	# directly, so a remote player could later send the same command.
-	_player.move_input = direction
+	_move_dir = direction
+	if not _traveling:
+		_player.move_input = direction
 
 
 func _on_action_pressed(kind: String) -> void:
+	if kind == "interact" and _island != null and not _traveling:
+		var place: Node2D = _island.nearest_location(_player.global_position, 90.0)
+		if place != null:
+			_toast("%s: %s (not implemented yet)" % [place.kind_label(), place.display_name])
+		else:
+			_toast("Nothing to interact with here")
+		return
 	_toast("%s (not implemented yet)" % ACTION_NAMES.get(kind, kind))
 
 
@@ -327,6 +354,10 @@ func _toggle_panel(panel_id: String) -> void:
 		_panel_title.text = "Character sheet"
 		_panel_body.text = _character_text()
 		_panel_extra.visible = true
+	elif panel_id == "map":
+		_panel_title.text = "World map"
+		_panel_body.text = _map_text()
+		_panel_extra.visible = false
 	else:
 		_panel_title.text = PANELS[panel_id][0]
 		_panel_body.text = PANELS[panel_id][1]
@@ -369,3 +400,125 @@ func _character_text() -> String:
 func _on_new_character_pressed() -> void:
 	Store.delete()
 	get_tree().reload_current_scene()
+
+
+# --- Islands and travel ----------------------------------------------------
+
+
+func _island_spec(island_id: int) -> Dictionary:
+	return (_world["islands"] as Array)[island_id]
+
+
+## Loads an island (generating it from its seed) and puts the player on it,
+## at the given exit's arrival spot, or at the island centre if exit_id is -1.
+func _enter_island(island_id: int, exit_id: int) -> void:
+	if _island != null:
+		_island.remove_entity(_player)
+		_viewport.remove_child(_island)
+		_island.queue_free()
+	_island_id = island_id
+	_island = IslandScript.new()
+	_island.spec = _island_spec(island_id)
+	_viewport.add_child(_island)
+	_island.generate()
+	_island.exit_entered.connect(_on_exit_entered)
+	_island.add_entity(_player)
+	_player.position = _island.spawn_for_exit(exit_id)
+	_player.velocity = Vector2.ZERO
+	var bounds: Rect2 = _island.bounds()
+	_camera.limit_left = int(bounds.position.x)
+	_camera.limit_top = int(bounds.position.y)
+	_camera.limit_right = int(bounds.end.x)
+	_camera.limit_bottom = int(bounds.end.y)
+	_camera.make_current()
+	_camera.force_update_scroll()
+	_arrived_at_msec = Time.get_ticks_msec()
+
+
+func _on_exit_entered(info: Dictionary) -> void:
+	if _traveling or Time.get_ticks_msec() - _arrived_at_msec < 1500:
+		return
+	_travel(info)
+
+
+func _travel(info: Dictionary) -> void:
+	_traveling = true
+	_player.move_input = Vector2.ZERO
+	_player.set_physics_process(false)
+	var target: Dictionary = _island_spec(int(info["to_island"]))
+	_loading_label.text = "Travelling to %s...\n%s" % [target["name"], Biomes.get_biome(str(target["biome"]))["name"]]
+	_loading.visible = true
+	var fade_in := create_tween()
+	fade_in.tween_property(_loading, "modulate:a", 1.0, 0.25)
+	await fade_in.finished
+	# Let the loading screen draw before the (blocking) generation starts.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_enter_island(int(info["to_island"]), int(info["to_exit"]))
+	var fade_out := create_tween()
+	fade_out.tween_property(_loading, "modulate:a", 0.0, 0.25)
+	await fade_out.finished
+	_loading.visible = false
+	_player.set_physics_process(true)
+	_player.move_input = _move_dir
+	_traveling = false
+
+
+func _build_loading_screen() -> void:
+	_loading = ColorRect.new()
+	_loading.color = Color(0.05, 0.04, 0.05)
+	_loading.visible = false
+	_loading.modulate.a = 0.0
+	_loading.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_loading)
+	_loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_loading_label = UiTheme.ink_label("", 24)
+	_loading_label.add_theme_color_override("font_color", UiTheme.CREAM)
+	_loading_label.add_theme_font_override("font", UiTheme.title_font())
+	_loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loading_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_loading.add_child(_loading_label)
+	_loading_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
+
+
+func _map_text() -> String:
+	var lines: PackedStringArray = []
+	for island in _world["islands"]:
+		var marker := "  <- you are here" if int(island["id"]) == _island_id else ""
+		lines.append(
+			(
+				"%s (%s, %s, %dx%d)%s"
+				% [
+					island["name"],
+					Biomes.get_biome(str(island["biome"]))["name"],
+					island["size"],
+					int(island["cols"]),
+					int(island["rows"]),
+					marker
+				]
+			)
+		)
+		for exit_info in island["exits"]:
+			lines.append("    exit to %s" % exit_info["to_name"])
+	lines.append("")
+	lines.append("(Prototype map: a list for now.)")
+	return "\n".join(lines)
+
+
+func _process(delta: float) -> void:
+	_debug_timer += delta
+	if _debug_timer < 0.5 or _debug_label == null or _island == null:
+		return
+	_debug_timer = 0.0
+	_debug_label.text = (
+		"FPS %d | island %s %dx%d | gen %d ms | props %d | nodes %d"
+		% [
+			int(Performance.get_monitor(Performance.TIME_FPS)),
+			str(_island.spec["name"]),
+			_island.cols,
+			_island.rows,
+			_island.gen_ms,
+			_island.prop_count,
+			int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+		]
+	)

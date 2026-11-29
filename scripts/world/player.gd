@@ -17,6 +17,7 @@ var _was_moving := false
 
 func _init() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	add_to_group("players")
 
 
 func setup(sprite_id: String) -> void:

@@ -78,6 +78,15 @@ jobs:
           fi
           rm -f ~/.local/share/godot/app_userdata/Everwild/character.json
 
+      - name: Smoke test 3 (generate every island, check exits and locations)
+        run: |
+          godot --headless --path . res://scenes/smoke_islands.tscn 2>&1 | tee smoke3.log
+          grep "SMOKE" smoke3.log
+          grep -q "SMOKE_RESULT failures=0" smoke3.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" smoke3.log; then
+            echo "Smoke test 3 found errors"; exit 1
+          fi
+
       - name: Export debug APK
         run: |
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GITHUB_WORKSPACE/signing/debug.keystore"
