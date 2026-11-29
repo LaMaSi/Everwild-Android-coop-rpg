@@ -15,12 +15,6 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK packages
-        run: |
-          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest"
-
       - name: Cache Godot downloads
         uses: actions/cache@v4
         with:
@@ -77,8 +71,7 @@ jobs:
           mkdir -p build
           echo "ANDROID_HOME=$ANDROID_HOME JAVA_HOME=$JAVA_HOME"
           ls "$ANDROID_HOME" "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms" "$ANDROID_HOME/cmdline-tools" || true
-          cat ~/.config/godot/editor_settings-4.3.tres
-          ls ~/.local/share/godot/export_templates/4.3.stable | head -20
+          grep "export/android" ~/.config/godot/editor_settings-4.3.tres
           godot --headless --verbose --path . --export-debug "Android" build/everwild.apk 2>&1 | tee export.log
           ls -la build
           test -f build/everwild.apk
