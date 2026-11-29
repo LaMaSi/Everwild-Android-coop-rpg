@@ -15,6 +15,7 @@ const ActionButtonScript = preload("res://scripts/ui/action_button.gd")
 const CreationScript = preload("res://scripts/ui/character_creation.gd")
 const GameData = preload("res://scripts/character/game_data.gd")
 const Store = preload("res://scripts/character/character_store.gd")
+const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 
 const WORLD_ZOOM := 1.0
 const CONTROLS_HEIGHT := 190.0
@@ -53,6 +54,7 @@ var _toast_token := 0
 
 
 func _ready() -> void:
+	theme = UiTheme.build()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_character = Store.load_character()
 	if _character.is_empty():
@@ -136,7 +138,7 @@ func _build_world_area() -> Control:
 
 
 func _build_panel(parent: Control) -> void:
-	_panel = PanelContainer.new()
+	_panel = UiTheme.parchment_panel()
 	_panel.visible = false
 	parent.add_child(_panel)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
@@ -145,12 +147,12 @@ func _build_panel(parent: Control) -> void:
 	box.add_theme_constant_override("separation", 12)
 	_panel.add_child(box)
 
-	_panel_title = Label.new()
-	_panel_title.add_theme_font_size_override("font_size", 24)
+	_panel_title = UiTheme.ink_label("", 24)
+	_panel_title.add_theme_font_override("font", UiTheme.title_font())
 	box.add_child(_panel_title)
+	box.add_child(UiTheme.ornament(UiTheme.DIVIDER, 12))
 
-	_panel_body = Label.new()
-	_panel_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_panel_body = UiTheme.ink_label("", 16)
 	_panel_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_panel_body)
 
@@ -173,9 +175,9 @@ func _build_panel(parent: Control) -> void:
 
 func _panel_style(top_border: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.11, 0.12, 0.16)
+	style.bg_color = Color(0.13, 0.10, 0.08)
 	style.border_width_top = top_border
-	style.border_color = Color(0.45, 0.38, 0.22)
+	style.border_color = UiTheme.GOLD_DIM
 	return style
 
 
@@ -199,7 +201,7 @@ func _build_vitals_strip() -> Control:
 
 	# Placeholder formulas until the stat rules are designed.
 	var stats: Dictionary = _character.get("stats", {})
-	var max_life: int = 20 + 5 * int(stats.get("vitality", 1))
+	var max_life: int = 20 + 5 * int(stats.get("constitution", 1))
 	var max_mana: int = 10 + 5 * int(stats.get("intelligence", 1))
 	row.add_child(_make_bar("LP", Color(0.8, 0.2, 0.25), max_life, max_life))
 	row.add_child(_make_bar("MP", Color(0.25, 0.4, 0.9), max_mana, max_mana))

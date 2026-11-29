@@ -4,14 +4,42 @@
   "max_feats": 2,
   "max_flaws": 3,
   "stats": [
+    "constitution",
     "strength",
-    "vitality",
+    "dexterity",
     "intelligence",
-    "agility"
+    "wisdom",
+    "charisma"
   ],
   "stat_base": 1,
   "stat_max": 8,
   "stat_cost": 1,
+  "stat_info": {
+    "constitution": {
+      "name": "Constitution",
+      "description": "Health, and how well you endure events and resist poison and alcohol. Some armor scales with it."
+    },
+    "strength": {
+      "name": "Strength",
+      "description": "Physical power. Most weapons scale with it."
+    },
+    "dexterity": {
+      "name": "Dexterity",
+      "description": "Dodge rate and crit rate. Some weapons and armor scale with it."
+    },
+    "intelligence": {
+      "name": "Intelligence",
+      "description": "Magical power: how much MP you have and how strong your magical attacks are."
+    },
+    "wisdom": {
+      "name": "Wisdom",
+      "description": "Resistance to magic. Strengthens support and debuff magic, and summons."
+    },
+    "charisma": {
+      "name": "Charisma",
+      "description": "Reputation, buying and selling prices, convincing people, performing with an instrument."
+    }
+  },
   "feat_costs": {
     "minor": 2,
     "strong": 3,

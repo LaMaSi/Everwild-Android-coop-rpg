@@ -1,0 +1,120 @@
+extends RefCounted
+## Shared look of the game's interface: dark leather, gold trim, parchment panels.
+
+const GOLD := Color(0.78, 0.62, 0.30)
+const GOLD_DIM := Color(0.50, 0.40, 0.22)
+const ORANGE := Color(1.0, 0.65, 0.20)
+const CREAM := Color(0.96, 0.90, 0.74)
+const CREAM_DIM := Color(0.72, 0.66, 0.54)
+const INK := Color(0.20, 0.12, 0.06)
+const DARK := Color(0.12, 0.09, 0.07)
+
+const LEATHER := "res://assets/ui/leather.png"
+const PARCHMENT := "res://assets/ui/parchment.png"
+const CORNER := "res://assets/ui/corner.png"
+const DIVIDER := "res://assets/ui/divider_long.png"
+const FLOURISH := "res://assets/ui/flourish.png"
+
+
+static func flat(bg: Color, border: Color, border_width: int = 2, radius: int = 6) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	return style
+
+
+static func title_font() -> Font:
+	# A serif italic from the phone's own fonts. If the phone has none,
+	# Godot falls back to its default font.
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["Noto Serif", "Droid Serif", "Serif"])
+	font.font_italic = true
+	return font
+
+
+static func build() -> Theme:
+	var theme := Theme.new()
+	var body := SystemFont.new()
+	body.font_names = PackedStringArray(["Noto Serif", "Droid Serif", "Serif"])
+	theme.default_font = body
+	theme.default_font_size = 16
+
+	theme.set_stylebox("normal", "Button", flat(Color(0.13, 0.10, 0.08), GOLD_DIM))
+	theme.set_stylebox("hover", "Button", flat(Color(0.20, 0.15, 0.10), GOLD))
+	theme.set_stylebox("pressed", "Button", flat(Color(0.28, 0.19, 0.09), ORANGE))
+	theme.set_stylebox("hover_pressed", "Button", flat(Color(0.30, 0.21, 0.10), ORANGE))
+	theme.set_stylebox("disabled", "Button", flat(Color(0.10, 0.09, 0.09), Color(0.30, 0.27, 0.22)))
+	theme.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	theme.set_color("font_color", "Button", CREAM)
+	theme.set_color("font_hover_color", "Button", Color(1, 0.96, 0.85))
+	theme.set_color("font_pressed_color", "Button", Color(1, 0.9, 0.7))
+	theme.set_color("font_hover_pressed_color", "Button", Color(1, 0.9, 0.7))
+	theme.set_color("font_disabled_color", "Button", Color(0.5, 0.46, 0.4))
+
+	theme.set_color("font_color", "Label", CREAM)
+
+	theme.set_stylebox("normal", "LineEdit", flat(Color(0.07, 0.05, 0.04), GOLD_DIM))
+	theme.set_stylebox("focus", "LineEdit", flat(Color(0.07, 0.05, 0.04), GOLD))
+	theme.set_color("font_color", "LineEdit", CREAM)
+	theme.set_color("font_placeholder_color", "LineEdit", Color(0.6, 0.55, 0.45))
+	theme.set_color("caret_color", "LineEdit", CREAM)
+
+	theme.set_stylebox("panel", "PanelContainer", flat(DARK, GOLD_DIM))
+	return theme
+
+
+static func parchment_style() -> StyleBoxTexture:
+	var style := StyleBoxTexture.new()
+	style.texture = load(PARCHMENT)
+	style.texture_margin_left = 24
+	style.texture_margin_right = 24
+	style.texture_margin_top = 24
+	style.texture_margin_bottom = 24
+	style.content_margin_left = 22
+	style.content_margin_right = 22
+	style.content_margin_top = 18
+	style.content_margin_bottom = 18
+	return style
+
+
+## A panel with a parchment background. Put labels on it in INK colour.
+static func parchment_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", parchment_style())
+	panel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	return panel
+
+
+static func ink_label(text: String, font_size: int) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", INK)
+	return label
+
+
+static func ornament(path: String, height: float) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.texture = load(path)
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.custom_minimum_size = Vector2(0, height)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
+
+
+## Styles a button as the green, prominent "go" button.
+static func make_primary(button: Button) -> void:
+	button.add_theme_stylebox_override("normal", flat(Color(0.18, 0.36, 0.18), GOLD, 3, 8))
+	button.add_theme_stylebox_override("hover", flat(Color(0.22, 0.42, 0.22), GOLD, 3, 8))
+	button.add_theme_stylebox_override("pressed", flat(Color(0.13, 0.28, 0.13), ORANGE, 3, 8))
+	button.add_theme_font_override("font", title_font())
+	button.add_theme_font_size_override("font_size", 22)
