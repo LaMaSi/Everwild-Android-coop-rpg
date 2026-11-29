@@ -7,9 +7,12 @@ Working notes, updated as decisions are made. "Decided" means the designers appr
 
 - Top-down 2D fantasy RPG, Godot 4 + GDScript, Android first. Private APK installs only.
 - Single-player and the world come first. Two-player local Wi-Fi co-op comes later.
-- Portrait layout: the world fills the top of the screen; a persistent toolbar sits below it
-  and never overlays the world. The toolbar holds a d-pad (left) and buttons for inventory,
-  world map and quest log. Menu panels open over the world area only.
+- Portrait layout, top to bottom: the world; a strip with LP and MP bars; a strip of menu
+  buttons (inventory, map, quests, character sheet, skills); and a control panel with the
+  d-pad (left) and round action buttons (right): attack, spell, interact, dodge. None of
+  this overlays the world. Menu panels open over the world area only.
+- On-screen controls use real multi-touch, so moving and pressing an action button work
+  at the same time.
 - The world is split into **chunks**: bounded, scrollable areas (not huge). Each phone's
   camera is centered on its own player. In co-op, both players must leave a chunk
   before the chunk changes.

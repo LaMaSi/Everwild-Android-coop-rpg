@@ -56,12 +56,23 @@ jobs:
       - name: Import project resources
         run: godot --headless --path . --import || true
 
-      - name: Smoke test (run the game headless for a few frames)
+      - name: Smoke test 1 (character creation screen, no saved character)
         run: |
-          godot --headless --path . --quit-after 120 2>&1 | tee smoke.log
-          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" smoke.log; then
-            echo "Smoke test found errors"; exit 1
+          godot --headless --path . --quit-after 120 2>&1 | tee smoke1.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" smoke1.log; then
+            echo "Smoke test 1 found errors"; exit 1
           fi
+
+      - name: Smoke test 2 (game screen with a saved character)
+        run: |
+          mkdir -p ~/.local/share/godot/app_userdata/Everwild
+          echo '{"version":1,"name":"Test","sprite_id":"wizard","stats":{"strength":3,"vitality":4,"intelligence":5,"agility":2},"feats":["charming"]}' \
+            > ~/.local/share/godot/app_userdata/Everwild/character.json
+          godot --headless --path . --quit-after 120 2>&1 | tee smoke2.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" smoke2.log; then
+            echo "Smoke test 2 found errors"; exit 1
+          fi
+          rm -f ~/.local/share/godot/app_userdata/Everwild/character.json
 
       - name: Export debug APK
         run: |

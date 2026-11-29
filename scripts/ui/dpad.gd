@@ -1,27 +1,23 @@
-extends Control
+extends "res://scripts/ui/touch_area.gd"
 ## On-screen d-pad. Emits an 8-way direction vector (or ZERO when released).
-##
-## Uses mouse events, which Godot generates from the first touch on Android.
-## That is enough for movement alone; a second simultaneous touch (for a future
-## attack button) will need dedicated multi-touch handling.
 
 signal direction_changed(direction: Vector2)
 
 const DEAD_ZONE := 0.25
 
-var _pressing := false
 var _direction := Vector2.ZERO
 
 
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		_pressing = event.pressed
-		if _pressing:
-			_update_from_position(event.position)
-		else:
-			_set_direction(Vector2.ZERO)
-	elif event is InputEventMouseMotion and _pressing:
-		_update_from_position(event.position)
+func _on_touch_pressed(local_pos: Vector2) -> void:
+	_update_from_position(local_pos)
+
+
+func _on_touch_moved(local_pos: Vector2) -> void:
+	_update_from_position(local_pos)
+
+
+func _on_touch_released() -> void:
+	_set_direction(Vector2.ZERO)
 
 
 func _update_from_position(pos: Vector2) -> void:
