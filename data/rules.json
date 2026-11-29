@@ -1,9 +1,25 @@
 {
   "_note": "Placeholder character creation rules. Numbers are easy to change here.",
   "start_points": 15,
+  "max_feats": 2,
   "max_flaws": 3,
-  "stats": ["strength", "vitality", "intelligence", "agility"],
+  "stats": [
+    "strength",
+    "vitality",
+    "intelligence",
+    "agility"
+  ],
   "stat_base": 1,
   "stat_max": 8,
-  "stat_cost": 1
+  "stat_cost": 1,
+  "feat_costs": {
+    "minor": 2,
+    "strong": 3,
+    "very_strong": 4
+  },
+  "flaw_values": {
+    "minor": 1,
+    "moderate": 2,
+    "major": 3
+  }
 }

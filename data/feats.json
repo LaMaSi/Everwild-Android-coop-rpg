@@ -1,21 +1,269 @@
 {
-  "_note": "Feats cost points; flaws return points (negative cost). Every entry is a permanent modifier. Placeholder values. Not wired into the game yet.",
+  "_note": "Feats and flaws. Text only for now: effects are not applied to gameplay. Costs come from data/rules.json by category. status 'planned' means shown but not selectable yet.",
   "feats_and_flaws": [
     {
-      "id": "charming",
+      "id": "quick_reflexes",
       "kind": "feat",
-      "name": "Charming",
-      "cost": 3,
-      "description": "Shopkeepers like you. Prices at stores are 10% better.",
-      "modifiers": { "shop_price_multiplier": 0.9 }
+      "category": "minor",
+      "name": "Quick Reflexes",
+      "description": "Slightly reduces dodge cooldown.",
+      "status": "available"
     },
     {
-      "id": "off_putting",
+      "id": "keen_aim",
+      "kind": "feat",
+      "category": "minor",
+      "name": "Keen Aim",
+      "description": "Slightly increases ranged weapon accuracy or damage.",
+      "status": "available"
+    },
+    {
+      "id": "herbalist",
+      "kind": "feat",
+      "category": "minor",
+      "name": "Herbalist",
+      "description": "Collects slightly more from herb gathering.",
+      "status": "available"
+    },
+    {
+      "id": "monster_slayer",
+      "kind": "feat",
+      "category": "minor",
+      "name": "Monster Slayer",
+      "description": "Deals slightly more damage to monsters.",
+      "status": "available"
+    },
+    {
+      "id": "night_owl",
+      "kind": "feat",
+      "category": "minor",
+      "name": "Night Owl",
+      "description": "Slightly improves visibility in darkness.",
+      "status": "available"
+    },
+    {
+      "id": "merchants_instinct",
+      "kind": "feat",
+      "category": "minor",
+      "name": "Merchant's Instinct",
+      "description": "Receives slightly better shop prices.",
+      "status": "available"
+    },
+    {
+      "id": "hardy_constitution",
+      "kind": "feat",
+      "category": "minor",
+      "name": "Hardy Constitution",
+      "description": "Slightly increases maximum health.",
+      "status": "available"
+    },
+    {
+      "id": "iron_will",
+      "kind": "feat",
+      "category": "minor",
+      "name": "Iron Will",
+      "description": "Slightly reduces the duration of negative status effects.",
+      "status": "available"
+    },
+    {
+      "id": "born_warrior",
+      "kind": "feat",
+      "category": "strong",
+      "name": "Born Warrior",
+      "description": "Deals increased damage with melee weapons.",
+      "status": "available"
+    },
+    {
+      "id": "arcane_affinity",
+      "kind": "feat",
+      "category": "strong",
+      "name": "Arcane Affinity",
+      "description": "Reduces mana costs of spells.",
+      "status": "available"
+    },
+    {
+      "id": "treasure_hunter",
+      "kind": "feat",
+      "category": "strong",
+      "name": "Treasure Hunter",
+      "description": "Slightly increases the chance of finding additional loot.",
+      "status": "available"
+    },
+    {
+      "id": "pathfinder",
+      "kind": "feat",
+      "category": "strong",
+      "name": "Pathfinder",
+      "description": "Slightly increases movement speed outside combat.",
+      "status": "available"
+    },
+    {
+      "id": "duelist",
+      "kind": "feat",
+      "category": "strong",
+      "name": "Duelist",
+      "description": "Deals increased damage when fighting a single enemy.",
+      "status": "available"
+    },
+    {
+      "id": "battle_hardened",
+      "kind": "feat",
+      "category": "strong",
+      "name": "Battle Hardened",
+      "description": "Takes reduced damage while below 50% health.",
+      "status": "available"
+    },
+    {
+      "id": "scholar",
+      "kind": "feat",
+      "category": "strong",
+      "name": "Scholar",
+      "description": "Starts with additional knowledge represented through simple dialogue or item descriptions.",
+      "status": "available"
+    },
+    {
+      "id": "lucky_star",
+      "kind": "feat",
+      "category": "strong",
+      "name": "Lucky Star",
+      "description": "Has a small chance to avoid taking damage from an attack.",
+      "status": "available"
+    },
+    {
+      "id": "guardian_spirit",
+      "kind": "feat",
+      "category": "very_strong",
+      "name": "Guardian Spirit",
+      "description": "Reduces damage taken by a nearby cooperative ally.",
+      "status": "planned"
+    },
+    {
+      "id": "natural_leader",
+      "kind": "feat",
+      "category": "very_strong",
+      "name": "Natural Leader",
+      "description": "Provides a small combat bonus to a nearby cooperative ally.",
+      "status": "planned"
+    },
+    {
+      "id": "survivor",
+      "kind": "feat",
+      "category": "very_strong",
+      "name": "Survivor",
+      "description": "Increases health recovery from healing items.",
+      "status": "planned"
+    },
+    {
+      "id": "natural_craftsman",
+      "kind": "feat",
+      "category": "very_strong",
+      "name": "Natural Craftsman",
+      "description": "Reduces equipment repair costs, if equipment durability is implemented.",
+      "status": "planned"
+    },
+    {
+      "id": "clumsy",
       "kind": "flaw",
-      "name": "Off-putting",
-      "cost": -3,
-      "description": "Shopkeepers dislike you. Prices at stores are 10% worse.",
-      "modifiers": { "shop_price_multiplier": 1.1 }
+      "category": "minor",
+      "name": "Clumsy",
+      "description": "Slightly increases dodge cooldown.",
+      "status": "available"
+    },
+    {
+      "id": "poor_eyesight",
+      "kind": "flaw",
+      "category": "minor",
+      "name": "Poor Eyesight",
+      "description": "Slightly reduces ranged weapon accuracy.",
+      "status": "available"
+    },
+    {
+      "id": "weak_stomach",
+      "kind": "flaw",
+      "category": "minor",
+      "name": "Weak Stomach",
+      "description": "Healing from food is slightly less effective.",
+      "status": "available"
+    },
+    {
+      "id": "slow_learner",
+      "kind": "flaw",
+      "category": "minor",
+      "name": "Slow Learner",
+      "description": "Gains experience slightly more slowly.",
+      "status": "available"
+    },
+    {
+      "id": "frailty",
+      "kind": "flaw",
+      "category": "moderate",
+      "name": "Frailty",
+      "description": "Has reduced maximum health.",
+      "status": "available"
+    },
+    {
+      "id": "hot_headed",
+      "kind": "flaw",
+      "category": "moderate",
+      "name": "Hot-Headed",
+      "description": "Takes slightly more damage while below 50% health.",
+      "status": "available"
+    },
+    {
+      "id": "greedy",
+      "kind": "flaw",
+      "category": "moderate",
+      "name": "Greedy",
+      "description": "Pays more when purchasing items.",
+      "status": "available"
+    },
+    {
+      "id": "restless",
+      "kind": "flaw",
+      "category": "moderate",
+      "name": "Restless",
+      "description": "Recovers less health when resting.",
+      "status": "available"
+    },
+    {
+      "id": "cowardly",
+      "kind": "flaw",
+      "category": "moderate",
+      "name": "Cowardly",
+      "description": "Deals slightly less damage while below 50% health.",
+      "status": "available"
+    },
+    {
+      "id": "bad_reputation",
+      "kind": "flaw",
+      "category": "major",
+      "name": "Bad Reputation",
+      "description": "Starts with a negative reputation with a particular faction or settlement.",
+      "status": "planned"
+    },
+    {
+      "id": "debt",
+      "kind": "flaw",
+      "category": "major",
+      "name": "Debt",
+      "description": "Starts with a debt that must eventually be repaid.",
+      "status": "planned"
+    },
+    {
+      "id": "outlawed",
+      "kind": "flaw",
+      "category": "major",
+      "name": "Outlawed",
+      "description": "Starts with a hostile relationship with a particular authority or faction.",
+      "status": "planned"
+    },
+    {
+      "id": "marked_by_misfortune",
+      "kind": "flaw",
+      "category": "major",
+      "name": "Marked by Misfortune",
+      "description": "Takes increased damage from enemies.",
+      "status": "planned"
     }
   ]
 }

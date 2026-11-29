@@ -66,7 +66,7 @@ jobs:
       - name: Smoke test 2 (game screen with a saved character)
         run: |
           mkdir -p ~/.local/share/godot/app_userdata/Everwild
-          echo '{"version":1,"name":"Test","sprite_id":"wizard","stats":{"strength":3,"vitality":4,"intelligence":5,"agility":2},"feats":["charming"]}' \
+          echo '{"version":1,"name":"Test","sprite_id":"wizard","stats":{"strength":3,"vitality":4,"intelligence":5,"agility":2},"feats":["born_warrior"],"flaws":["frailty"]}' \
             > ~/.local/share/godot/app_userdata/Everwild/character.json
           godot --headless --path . --quit-after 120 2>&1 | tee smoke2.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" smoke2.log; then

@@ -14,6 +14,17 @@ static func rules() -> Dictionary:
 	return data if data is Dictionary else {}
 
 
+## Point cost of a feat (positive) or point value of a flaw (negative cost),
+## looked up by category in rules.json.
+static func entry_cost(entry: Dictionary, rules: Dictionary) -> int:
+	var category := str(entry.get("category", ""))
+	if entry.get("kind", "") == "flaw":
+		var values: Dictionary = rules.get("flaw_values", {})
+		return -int(values.get(category, 0))
+	var costs: Dictionary = rules.get("feat_costs", {})
+	return int(costs.get(category, 0))
+
+
 static func feats_and_flaws() -> Array:
 	var data = load_json("res://data/feats.json")
 	if data is Dictionary and data.has("feats_and_flaws"):

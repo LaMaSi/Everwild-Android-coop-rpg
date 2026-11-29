@@ -346,14 +346,19 @@ func _character_text() -> String:
 	for stat in stats:
 		lines.append("  %s: %d" % [str(stat).capitalize(), int(stats[stat])])
 	lines.append("")
+	var chosen: Array = []
+	chosen.append_array(_character.get("feats", []))
+	chosen.append_array(_character.get("flaws", []))
 	lines.append("Feats and flaws")
-	var chosen: Array = _character.get("feats", [])
-	if chosen.is_empty():
-		lines.append("  (none)")
+	var shown := 0
 	for id in chosen:
+		# Saved characters store ids only; names come from the data table.
 		for entry in GameData.feats_and_flaws():
 			if str(entry.get("id", "")) == str(id):
 				lines.append("  %s: %s" % [entry.get("name", id), entry.get("description", "")])
+				shown += 1
+	if shown == 0:
+		lines.append("  (none)")
 	return "\n".join(lines)
 
 

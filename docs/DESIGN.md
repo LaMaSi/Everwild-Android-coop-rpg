@@ -23,11 +23,12 @@ Working notes, updated as decisions are made. "Decided" means the designers appr
 - Appearance: a choice of simple sprites (adventurer, long hair, wizard, demon,
   werewolf so far), with the equipped weapon visible. Colour selection for clothes later.
   No armor or shoes.
-- Character creation: name, icon, four stats (strength, vitality, intelligence, agility),
-  and feats and flaws bought with a shared pool of **15 points**. Flaws return points,
-  at most **3 flaws** per character. All feats and flaws are permanent stat modifiers.
-  First entries: Charming (cost 3, shop prices 10% better) and its opposite flaw.
-  The designers will provide the full list later.
+- Character creation: name, icon, four attributes (strength, vitality, intelligence,
+  agility; names and effects are still placeholders), and feats and flaws bought with a
+  shared pool of **15 points**. Flaws return points, at most **3 flaws** per character.
+  Feat costs: minor 2, strong 3, very strong 4. Flaw values: minor +1, moderate +2,
+  major +3. All of these numbers live in `data/rules.json`; the feat and flaw table is
+  in `data/feats.json`. Effects are text only for now. A review step precedes confirming.
 - The first world is a small hand-built example, stored in the same format that
   procedural generation will use later.
 
