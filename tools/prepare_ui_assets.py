@@ -44,5 +44,24 @@ for name, box in REGIONS.items():
     piece = trim(region)
     fit_width(piece, widths[name]).save(f"{out}/{name}.png", optimize=True)
 
+# A small seamless parchment tile with a darkened edge ring, used as a
+# repeating panel background (stretching the tall original would smear it).
+import numpy as np
+
 parchment = Image.open(parchment_path).convert("RGB")
-fit_width(parchment, 420).save(f"{out}/parchment.png", optimize=True)
+cx, cy = parchment.width // 2, parchment.height // 2
+crop = parchment.crop((cx - 300, cy - 300, cx + 300, cy + 300)).resize((200, 200), Image.LANCZOS)
+a = np.asarray(crop, dtype=float)
+n = a.shape[0]
+ramp = 1 - np.abs(np.linspace(-1, 1, n))
+weight = ramp[:, None, None] * ramp[None, :, None]
+shifted = np.roll(np.roll(a, n // 2, 0), n // 2, 1)
+seamless = a * weight + shifted * (1 - weight)
+RING = 6
+padded = np.pad(seamless, ((RING, RING), (RING, RING), (0, 0)), mode="wrap")
+size = n + 2 * RING
+yy, xx = np.mgrid[0:size, 0:size]
+edge = np.minimum(np.minimum(xx, size - 1 - xx), np.minimum(yy, size - 1 - yy))
+shade = np.where(edge < RING, 0.40 + 0.60 * (edge / float(RING)), 1.0)
+tile = np.clip(padded * shade[..., None], 0, 255).astype(np.uint8)
+Image.fromarray(tile).save(f"{out}/parchment_tile.png", optimize=True)

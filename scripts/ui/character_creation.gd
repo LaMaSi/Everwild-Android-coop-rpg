@@ -146,10 +146,11 @@ func _margin_container(amount: int) -> MarginContainer:
 
 ## A word-wrapping label. A fully transparent colour (the default) means "use
 ## the theme's normal text colour".
-func _label(text: String, font_size: int, color: Color = Color(0, 0, 0, 0)) -> Label:
+func _label(text: String, font_size: int, color: Color = Color(0, 0, 0, 0), wrap: bool = true) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if wrap:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", font_size)
 	if color.a > 0.0:
 		label.add_theme_color_override("font_color", color)
@@ -168,12 +169,15 @@ func _build_title() -> Control:
 func _build_name_row() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	row.add_child(_label("Name", 20, UiTheme.GOLD))
+	var name_label := _label("Name", 20, UiTheme.GOLD, false)
+	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(name_label)
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Enter a name..."
 	_name_edit.max_length = 20
 	_name_edit.custom_minimum_size = Vector2(0, 48)
 	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_name_edit.text_changed.connect(_on_name_changed)
 	row.add_child(_name_edit)
 	return row
@@ -208,7 +212,8 @@ func _build_points() -> Control:
 	box.add_theme_constant_override("separation", 4)
 	var pill := UiTheme.parchment_panel()
 	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_points_label = UiTheme.ink_label("", 20)
+	pill.custom_minimum_size = Vector2(240, 0)
+	_points_label = UiTheme.ink_label("", 20, false)
 	_points_label.add_theme_font_override("font", UiTheme.title_font())
 	_points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pill.add_child(_points_label)

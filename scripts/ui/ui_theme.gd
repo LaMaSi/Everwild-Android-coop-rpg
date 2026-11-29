@@ -10,7 +10,7 @@ const INK := Color(0.20, 0.12, 0.06)
 const DARK := Color(0.12, 0.09, 0.07)
 
 const LEATHER := "res://assets/ui/leather.png"
-const PARCHMENT := "res://assets/ui/parchment.png"
+const PARCHMENT := "res://assets/ui/parchment_tile.png"
 const CORNER := "res://assets/ui/corner.png"
 const DIVIDER := "res://assets/ui/divider_long.png"
 const FLOURISH := "res://assets/ui/flourish.png"
@@ -72,10 +72,14 @@ static func build() -> Theme:
 static func parchment_style() -> StyleBoxTexture:
 	var style := StyleBoxTexture.new()
 	style.texture = load(PARCHMENT)
-	style.texture_margin_left = 24
-	style.texture_margin_right = 24
-	style.texture_margin_top = 24
-	style.texture_margin_bottom = 24
+	# The texture is a small seamless tile with a 6px dark edge ring: the ring
+	# is the border and the middle repeats to fill the panel.
+	style.texture_margin_left = 6
+	style.texture_margin_right = 6
+	style.texture_margin_top = 6
+	style.texture_margin_bottom = 6
+	style.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	style.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
 	style.content_margin_left = 22
 	style.content_margin_right = 22
 	style.content_margin_top = 18
@@ -91,10 +95,13 @@ static func parchment_panel() -> PanelContainer:
 	return panel
 
 
-static func ink_label(text: String, font_size: int) -> Label:
+## `wrap` must be false for labels in containers that shrink to their content
+## (a wrapping label there collapses to one letter per line).
+static func ink_label(text: String, font_size: int, wrap: bool = true) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if wrap:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", INK)
 	return label
