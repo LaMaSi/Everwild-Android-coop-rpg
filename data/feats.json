@@ -1,0 +1,21 @@
+{
+  "_note": "Feats cost points; flaws return points (negative cost). Every entry is a permanent modifier. Placeholder values. Not wired into the game yet.",
+  "feats_and_flaws": [
+    {
+      "id": "charming",
+      "kind": "feat",
+      "name": "Charming",
+      "cost": 3,
+      "description": "Shopkeepers like you. Prices at stores are 10% better.",
+      "modifiers": { "shop_price_multiplier": 0.9 }
+    },
+    {
+      "id": "off_putting",
+      "kind": "flaw",
+      "name": "Off-putting",
+      "cost": -3,
+      "description": "Shopkeepers dislike you. Prices at stores are 10% worse.",
+      "modifiers": { "shop_price_multiplier": 1.1 }
+    }
+  ]
+}

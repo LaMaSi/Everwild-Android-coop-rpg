@@ -1,0 +1,6 @@
+{
+  "_note": "Placeholder character creation rules. Not wired into the game yet.",
+  "start_points": 15,
+  "max_flaws": 3,
+  "stats": ["strength", "vitality", "intelligence", "agility"]
+}
