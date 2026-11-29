@@ -5,3 +5,4 @@ build/
 *.idsig
 .import/
 export_credentials.cfg
+data/build_info.json

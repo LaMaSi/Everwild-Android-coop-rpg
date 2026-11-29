@@ -30,3 +30,13 @@ static func feats_and_flaws() -> Array:
 	if data is Dictionary and data.has("feats_and_flaws"):
 		return data["feats_and_flaws"]
 	return []
+
+
+## "Build 12 (a1b2c3d)" on cloud builds; "development build" when run from source.
+static func build_label() -> String:
+	if not FileAccess.file_exists("res://data/build_info.json"):
+		return "development build"
+	var info = load_json("res://data/build_info.json")
+	if info is Dictionary:
+		return "Build %d (%s)" % [int(info.get("build", 0)), str(info.get("commit", "?"))]
+	return "unknown build"

@@ -96,6 +96,10 @@ func _ready() -> void:
 	_start_button.pressed.connect(_show_review)
 	box.add_child(_start_button)
 
+	var build_label := _label(GameData.build_label(), 11, UiTheme.CREAM_DIM)
+	build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(build_label)
+
 	_add_corners()
 	_pickers["feat"] = _build_picker("feat", "Choose Feats")
 	_pickers["flaw"] = _build_picker("flaw", "Choose Flaws")

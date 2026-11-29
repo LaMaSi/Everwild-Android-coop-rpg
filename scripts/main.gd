@@ -361,6 +361,8 @@ func _character_text() -> String:
 				shown += 1
 	if shown == 0:
 		lines.append("  (none)")
+	lines.append("")
+	lines.append(GameData.build_label())
 	return "\n".join(lines)
 
 
