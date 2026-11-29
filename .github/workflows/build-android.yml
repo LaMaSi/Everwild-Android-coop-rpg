@@ -60,7 +60,7 @@ jobs:
       - name: Import project resources
         run: godot --headless --path . --import || true
 
-      - name: Smoke test 1 (first launch: main menu, nothing saved)
+      - name: Smoke test 1 (first launch, main menu, nothing saved)
         run: |
           godot --headless --path . --quit-after 120 2>&1 | tee smoke1.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" smoke1.log; then
