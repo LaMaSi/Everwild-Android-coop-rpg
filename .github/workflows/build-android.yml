@@ -60,23 +60,28 @@ jobs:
       - name: Import project resources
         run: godot --headless --path . --import || true
 
-      - name: Smoke test 1 (character creation screen, no saved character)
+      - name: Smoke test 1 (first launch: main menu, nothing saved)
         run: |
           godot --headless --path . --quit-after 120 2>&1 | tee smoke1.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" smoke1.log; then
             echo "Smoke test 1 found errors"; exit 1
           fi
 
-      - name: Smoke test 2 (game screen with a saved character)
+      - name: Smoke test 2 (open every menu page and the creation screen; leaves saves)
         run: |
-          mkdir -p ~/.local/share/godot/app_userdata/Everwild
-          echo '{"version":1,"name":"Test","sprite_id":"wizard","stats":{"strength":3,"vitality":4,"intelligence":5,"agility":2},"feats":["born_warrior"],"flaws":["frailty"]}' \
-            > ~/.local/share/godot/app_userdata/Everwild/character.json
-          godot --headless --path . --quit-after 120 2>&1 | tee smoke2.log
+          godot --headless --path . res://scenes/smoke_ui.tscn 2>&1 | tee smoke2.log
+          grep -q "SMOKE_UI done" smoke2.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" smoke2.log; then
             echo "Smoke test 2 found errors"; exit 1
           fi
-          rm -f ~/.local/share/godot/app_userdata/Everwild/character.json
+
+      - name: Smoke test 2b (the game screen, resuming the saved world and character)
+        run: |
+          godot --headless --path . --quit-after 120 2>&1 | tee smoke2b.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" smoke2b.log; then
+            echo "Smoke test 2b found errors"; exit 1
+          fi
+          rm -rf ~/.local/share/godot/app_userdata/Everwild
 
       - name: Smoke test 3 (generate every island, check exits and locations)
         run: |

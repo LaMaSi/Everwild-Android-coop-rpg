@@ -41,6 +41,20 @@ Working notes, updated as decisions are made. "Decided" means the designers appr
 - The first world is a small hand-built example, stored in the same format that
   procedural generation will use later.
 
+- Main menu ("..." button in the game; also shown on first launch): Host world (choose or
+  create a named world, then choose or create a character) and Join world (choose or create
+  a character, then connect to a hosted world; the connection is not built yet). Several
+  worlds and several characters can be saved; the same character can be used in different
+  worlds. The last world and character are resumed on launch.
+
+## Proposed (design, awaiting approval)
+
+- Settlements on islands: towns, villages and bandit camps are built directly on the island
+  as small clusters of real buildings with streets and wandering people. Doors lead to
+  interior maps (tavern, shop, home) through a loading screen, like dungeons. Only things
+  near the player are simulated in full. Events such as a bandit raid play out live when the
+  player is on that island and are resolved in summary when the player is elsewhere.
+
 ## Proposed (technical)
 
 - Single-player is a host simulation with one local player attached. The player only

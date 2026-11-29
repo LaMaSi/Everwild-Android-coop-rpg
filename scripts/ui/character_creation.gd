@@ -10,6 +10,7 @@ extends Control
 ## and trait ids); points are always recalculated from them.
 
 signal finished(character: Dictionary)
+signal cancelled
 
 const GameData = preload("res://scripts/character/game_data.gd")
 const UiTheme = preload("res://scripts/ui/ui_theme.gd")
@@ -20,6 +21,9 @@ const CATEGORY_ORDER := {
 	"feat": ["minor", "strong", "very_strong"],
 	"flaw": ["minor", "moderate", "major"],
 }
+
+## Set before adding to the scene: shows a "Back" button that emits `cancelled`.
+var allow_cancel := false
 
 var _rules: Dictionary = {}
 var _entries: Array = []
@@ -95,6 +99,13 @@ func _ready() -> void:
 	UiTheme.make_primary(_start_button)
 	_start_button.pressed.connect(_show_review)
 	box.add_child(_start_button)
+
+	if allow_cancel:
+		var back_button := Button.new()
+		back_button.text = "Back"
+		back_button.custom_minimum_size = Vector2(0, 48)
+		back_button.pressed.connect(func(): cancelled.emit())
+		box.add_child(back_button)
 
 	var build_label := _label(GameData.build_label(), 11, UiTheme.CREAM_DIM)
 	build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -297,6 +308,7 @@ func _build_stat_row(stat: String, info: Dictionary) -> Control:
 func _build_trait_panel(kind: String, heading_text: String) -> Control:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	panel.add_child(box)

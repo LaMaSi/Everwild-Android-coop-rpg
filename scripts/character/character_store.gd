@@ -1,37 +1,36 @@
 extends RefCounted
-## Saves and loads the player's character (user://character.json).
-##
-## Saving writes a temporary file first and then renames it, so an interrupted
-## save cannot corrupt the existing one.
+## Saves and loads player characters, one file per character in
+## user://characters/. A character belongs to its player, not to a world, so the
+## same character can be played in different worlds.
 
-const SAVE_PATH := "user://character.json"
-const TEMP_PATH := "user://character.json.tmp"
+const JsonDir = preload("res://scripts/data/json_dir_store.gd")
+const DIR := "user://characters"
+const LEGACY_PATH := "user://character.json"  # the single save of earlier builds
 
 
-static func exists() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+static func list_characters() -> Array:
+	return JsonDir.list_all(DIR)
 
 
 static func save_character(character: Dictionary) -> bool:
-	var file := FileAccess.open(TEMP_PATH, FileAccess.WRITE)
-	if file == null:
-		push_error("Could not write the character save file.")
-		return false
-	file.store_string(JSON.stringify(character, "\t"))
-	file.close()
-	var err := DirAccess.rename_absolute(
-		ProjectSettings.globalize_path(TEMP_PATH), ProjectSettings.globalize_path(SAVE_PATH)
-	)
-	return err == OK
+	if not character.has("id"):
+		character["id"] = JsonDir.new_id("c")
+	return JsonDir.write(DIR, str(character["id"]), character)
 
 
-static func load_character() -> Dictionary:
-	if not exists():
-		return {}
-	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-	return data if data is Dictionary else {}
+static func load_character(id: String) -> Dictionary:
+	return JsonDir.read(DIR, id)
 
 
-static func delete() -> void:
-	if exists():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+static func delete_character(id: String) -> void:
+	JsonDir.remove(DIR, id)
+
+
+## Moves the single character saved by earlier builds into the new folder.
+static func migrate_legacy() -> void:
+	if not FileAccess.file_exists(LEGACY_PATH):
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(LEGACY_PATH))
+	if data is Dictionary and not data.is_empty():
+		save_character(data)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(LEGACY_PATH))

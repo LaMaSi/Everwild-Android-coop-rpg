@@ -1,0 +1,240 @@
+extends Control
+## The main menu, opened from the "..." button (or shown on first launch).
+##
+## Host world:  choose or create a world (it gets a name), then choose or create
+##              a character, then the game starts in that world.
+## Join world:  choose or create a character, then connect to a hosted world
+##              (the connection itself is not built yet).
+##
+## Characters are not tied to a world, so the same character can be taken into
+## different worlds.
+
+signal host_chosen(world: Dictionary, character: Dictionary)
+signal closed
+
+const UiTheme = preload("res://scripts/ui/ui_theme.gd")
+const CreationScript = preload("res://scripts/ui/character_creation.gd")
+const CharacterStore = preload("res://scripts/character/character_store.gd")
+const WorldStore = preload("res://scripts/world/world_store.gd")
+const SPRITE_DIR := "res://assets/sprites/"
+
+## True when opened from inside a game (shows "Back to game").
+var in_game := false
+
+var _mode := ""
+var _world: Dictionary = {}
+var _content: VBoxContainer
+var _creation: Control = null
+var _name_edit: LineEdit
+var _message: Label
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var background := TextureRect.new()
+	background.texture = load(UiTheme.LEATHER)
+	background.stretch_mode = TextureRect.STRETCH_TILE
+	background.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(background)
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 20)
+	scroll.add_child(margin)
+
+	_content = VBoxContainer.new()
+	_content.add_theme_constant_override("separation", 12)
+	margin.add_child(_content)
+
+	_show_root()
+
+
+# --- Helpers ---------------------------------------------------------------
+
+
+func _clear() -> void:
+	for child in _content.get_children():
+		_content.remove_child(child)
+		child.queue_free()
+	_message = null
+
+
+func _title(text: String) -> void:
+	var banner := UiTheme.parchment_panel()
+	var label := UiTheme.ink_label(text, 24)
+	label.add_theme_font_override("font", UiTheme.title_font())
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.add_child(label)
+	_content.add_child(banner)
+
+
+func _text(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_color_override("font_color", UiTheme.CREAM_DIM)
+	label.add_theme_font_size_override("font_size", 14)
+	_content.add_child(label)
+	return label
+
+
+func _button(text: String, handler: Callable, primary: bool = false) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(0, 56)
+	if primary:
+		UiTheme.make_primary(button)
+	if handler.is_valid():
+		button.pressed.connect(handler)
+	_content.add_child(button)
+	return button
+
+
+func _error(text: String) -> void:
+	if _message == null:
+		_message = Label.new()
+		_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_message.add_theme_color_override("font_color", Color(1.0, 0.6, 0.5))
+		_content.add_child(_message)
+	_message.text = text
+
+
+# --- Pages -----------------------------------------------------------------
+
+
+func _show_root() -> void:
+	_clear()
+	_mode = ""
+	_title("Menu")
+	_button("Host world", _start_flow.bind("host"))
+	_button("Join world", _start_flow.bind("join"))
+	var later := _button("Reputation", Callable())
+	later.disabled = true
+	_text("More things (reputation, settings) will appear here later.")
+	if in_game:
+		_button("Back to game", closed.emit)
+
+
+func _start_flow(mode: String) -> void:
+	_mode = mode
+	if mode == "host":
+		_show_worlds()
+	else:
+		_show_characters()
+
+
+func _show_worlds() -> void:
+	_clear()
+	_title("Host a world")
+	var worlds := WorldStore.list_worlds()
+	if worlds.is_empty():
+		_text("You have no worlds yet. Create one to begin.")
+	else:
+		_text("Choose a world to host.")
+	for world in worlds:
+		_button(str(world.get("name", "Unnamed world")), _choose_world.bind(world))
+	_button("New world", _show_new_world, true)
+	_button("Back", _show_root)
+
+
+func _show_new_world() -> void:
+	_clear()
+	_title("New world")
+	_text("Give your world a name.")
+	_name_edit = LineEdit.new()
+	_name_edit.placeholder_text = "World name"
+	_name_edit.text = "World %d" % (WorldStore.list_worlds().size() + 1)
+	_name_edit.max_length = 24
+	_name_edit.custom_minimum_size = Vector2(0, 52)
+	_content.add_child(_name_edit)
+	_button("Create world", _create_world, true)
+	_button("Back", _show_worlds)
+
+
+func _create_world() -> void:
+	var world_name := _name_edit.text.strip_edges()
+	if world_name == "":
+		_error("Please enter a name.")
+		return
+	_choose_world(WorldStore.create_world(world_name))
+
+
+func _choose_world(world: Dictionary) -> void:
+	_world = world
+	_show_characters()
+
+
+func _show_characters() -> void:
+	_clear()
+	_title("Choose your character")
+	if _mode == "host":
+		_text("World: %s" % str(_world.get("name", "?")))
+	else:
+		_text("Pick the character you will join with.")
+	var characters := CharacterStore.list_characters()
+	if characters.is_empty():
+		_text("You have no characters yet. Create one to begin.")
+	for character in characters:
+		var feats: Array = character.get("feats", [])
+		var flaws: Array = character.get("flaws", [])
+		var button := _button(
+			"%s    (%d feats, %d flaws)" % [str(character.get("name", "?")), feats.size(), flaws.size()],
+			_choose_character.bind(character)
+		)
+		var icon_path := SPRITE_DIR + str(character.get("sprite_id", "adventurer")) + ".png"
+		if ResourceLoader.exists(icon_path):
+			button.icon = load(icon_path)
+			button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_button("New character", _start_creation, true)
+	_button("Back", _show_worlds if _mode == "host" else _show_root)
+
+
+func _choose_character(character: Dictionary) -> void:
+	if _mode == "host":
+		host_chosen.emit(_world, character)
+	else:
+		_show_join_pending(character)
+
+
+func _show_join_pending(character: Dictionary) -> void:
+	_clear()
+	_title("Join a world")
+	var info := (
+		"Joining is not built yet.\n\nNext step: this phone will look for worlds hosted on your Wi-Fi "
+		+ "network and connect to the one you pick, playing as %s. Your character stays on this phone."
+	)
+	_text(info % str(character.get("name", "?")))
+	_button("Back", _show_characters)
+
+
+func _start_creation() -> void:
+	_creation = CreationScript.new()
+	_creation.allow_cancel = true
+	_creation.finished.connect(_on_creation_finished)
+	_creation.cancelled.connect(_on_creation_cancelled)
+	add_child(_creation)
+
+
+func _on_creation_finished(character: Dictionary) -> void:
+	CharacterStore.save_character(character)
+	_remove_creation()
+	_choose_character(character)
+
+
+func _on_creation_cancelled() -> void:
+	_remove_creation()
+
+
+func _remove_creation() -> void:
+	if _creation != null:
+		_creation.queue_free()
+		_creation = null

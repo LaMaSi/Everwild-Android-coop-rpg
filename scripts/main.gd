@@ -1,5 +1,6 @@
 extends Control
-## Root screen. Shows character creation on first launch, then the game.
+## Root screen. Continues the last world and character, or opens the main menu
+## (first launch). The menu is also reachable from the "..." button in the game.
 ##
 ## Game layout (portrait), top to bottom:
 ##   1. the game world (fills all remaining space; nothing overlays the controls)
@@ -14,9 +15,11 @@ const Biomes = preload("res://scripts/world/biomes.gd")
 const PlayerScript = preload("res://scripts/world/player.gd")
 const DPadScript = preload("res://scripts/ui/dpad.gd")
 const ActionButtonScript = preload("res://scripts/ui/action_button.gd")
-const CreationScript = preload("res://scripts/ui/character_creation.gd")
+const MainMenuScript = preload("res://scripts/ui/main_menu.gd")
 const GameData = preload("res://scripts/character/game_data.gd")
 const Store = preload("res://scripts/character/character_store.gd")
+const WorldStore = preload("res://scripts/world/world_store.gd")
+const SessionStore = preload("res://scripts/character/session_store.gd")
 const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 
 const WORLD_ZOOM := 1.0
@@ -28,6 +31,7 @@ const MENU_BUTTONS := [
 	["quests", "Quests"],
 	["character", "Sheet"],
 	["skills", "Skills"],
+	["menu", "•••"],
 ]
 
 const PANELS := {
@@ -45,11 +49,13 @@ const ACTION_NAMES := {
 }
 
 var _character: Dictionary = {}
+var _world_record: Dictionary = {}
+var _game_root: Control
+var _menu: Control
 var _player: CharacterBody2D
 var _panel: PanelContainer
 var _panel_title: Label
 var _panel_body: Label
-var _panel_extra: Button
 var _active_panel := ""
 var _toast_label: Label
 var _toast_token := 0
@@ -72,30 +78,38 @@ var _move_dir := Vector2.ZERO
 func _ready() -> void:
 	theme = UiTheme.build()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_character = Store.load_character()
-	if _character.is_empty():
-		_show_creation()
+	Store.migrate_legacy()
+	WorldStore.migrate_legacy()
+
+	var last := SessionStore.load_last()
+	var record := WorldStore.load_world(str(last.get("world_id", "")))
+	var character := Store.load_character(str(last.get("character_id", "")))
+	if record.is_empty() or character.is_empty():
+		# Nothing remembered: carry on automatically only if there is no choice to make.
+		var worlds := WorldStore.list_worlds()
+		var characters := Store.list_characters()
+		if worlds.size() == 1 and characters.size() == 1:
+			record = worlds[0]
+			character = characters[0]
+	if record.is_empty() or character.is_empty():
+		_open_menu(false)
 	else:
-		_start_game()
+		_start_game(record, character)
 
 
-func _show_creation() -> void:
-	var creation = CreationScript.new()
-	creation.finished.connect(_on_creation_finished.bind(creation))
-	add_child(creation)
-
-
-func _on_creation_finished(character: Dictionary, creation: Control) -> void:
-	Store.save_character(character)
+## Starts (or restarts) the game in the given world with the given character.
+func _start_game(record: Dictionary, character: Dictionary) -> void:
+	_teardown_game()
+	_world_record = record
 	_character = character
-	creation.queue_free()
-	_start_game()
+	SessionStore.save_last(str(record.get("id", "")), str(character.get("id", "")))
 
-
-func _start_game() -> void:
+	_game_root = Control.new()
+	add_child(_game_root)
+	_game_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
-	add_child(column)
+	_game_root.add_child(column)
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.add_child(_build_world_area())
 	column.add_child(_build_vitals_strip())
@@ -103,6 +117,48 @@ func _start_game() -> void:
 	column.add_child(_build_controls_panel())
 	_build_loading_screen()
 	_enter_island(0, -1)
+
+
+func _teardown_game() -> void:
+	if _game_root != null:
+		_game_root.queue_free()
+	_game_root = null
+	_island = null
+	_player = null
+	_viewport = null
+	_camera = null
+	_debug_label = null
+	_panel = null
+	_active_panel = ""
+	_traveling = false
+	_move_dir = Vector2.ZERO
+
+
+func _open_menu(in_game: bool) -> void:
+	if _menu != null:
+		return
+	if _game_root != null:
+		_game_root.visible = false
+		if _player != null:
+			_player.move_input = Vector2.ZERO
+	_menu = MainMenuScript.new()
+	_menu.in_game = in_game
+	_menu.closed.connect(_close_menu)
+	_menu.host_chosen.connect(_on_host_chosen)
+	add_child(_menu)
+
+
+func _close_menu() -> void:
+	if _menu != null:
+		_menu.queue_free()
+		_menu = null
+	if _game_root != null:
+		_game_root.visible = true
+
+
+func _on_host_chosen(record: Dictionary, character: Dictionary) -> void:
+	_close_menu()
+	_start_game(record, character)
 
 
 # --- World ---------------------------------------------------------------
@@ -123,7 +179,7 @@ func _build_world_area() -> Control:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	container.add_child(_viewport)
 
-	_world = WorldGen.generate_world(WorldGen.load_or_create_seed())
+	_world = WorldGen.generate_world(int(_world_record.get("seed", 1)))
 
 	_player = PlayerScript.new()
 	_player.setup(str(_character.get("sprite_id", "adventurer")))
@@ -173,13 +229,6 @@ func _build_panel(parent: Control) -> void:
 	_panel_body = UiTheme.ink_label("", 16)
 	_panel_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_panel_body)
-
-	_panel_extra = Button.new()
-	_panel_extra.text = "New character (erases this one)"
-	_panel_extra.custom_minimum_size = Vector2(0, 44)
-	_panel_extra.visible = false
-	_panel_extra.pressed.connect(_on_new_character_pressed)
-	box.add_child(_panel_extra)
 
 	var close := Button.new()
 	close.text = "Close"
@@ -270,7 +319,11 @@ func _build_menu_strip() -> Control:
 		button.text = entry[1]
 		button.custom_minimum_size = Vector2(0, 40)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(_toggle_panel.bind(entry[0]))
+		button.add_theme_font_size_override("font_size", 14)
+		if entry[0] == "menu":
+			button.pressed.connect(_open_menu.bind(true))
+		else:
+			button.pressed.connect(_toggle_panel.bind(entry[0]))
 		row.add_child(button)
 	return strip
 
@@ -353,15 +406,12 @@ func _toggle_panel(panel_id: String) -> void:
 	if panel_id == "character":
 		_panel_title.text = "Character sheet"
 		_panel_body.text = _character_text()
-		_panel_extra.visible = true
 	elif panel_id == "map":
 		_panel_title.text = "World map"
 		_panel_body.text = _map_text()
-		_panel_extra.visible = false
 	else:
 		_panel_title.text = PANELS[panel_id][0]
 		_panel_body.text = PANELS[panel_id][1]
-		_panel_extra.visible = false
 	_panel.visible = true
 
 
@@ -395,11 +445,6 @@ func _character_text() -> String:
 	lines.append("")
 	lines.append(GameData.build_label())
 	return "\n".join(lines)
-
-
-func _on_new_character_pressed() -> void:
-	Store.delete()
-	get_tree().reload_current_scene()
 
 
 # --- Islands and travel ----------------------------------------------------
@@ -470,7 +515,7 @@ func _build_loading_screen() -> void:
 	_loading.visible = false
 	_loading.modulate.a = 0.0
 	_loading.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(_loading)
+	_game_root.add_child(_loading)
 	_loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_loading_label = UiTheme.ink_label("", 24)
 	_loading_label.add_theme_color_override("font_color", UiTheme.CREAM)
@@ -483,6 +528,8 @@ func _build_loading_screen() -> void:
 
 func _map_text() -> String:
 	var lines: PackedStringArray = []
+	lines.append("World: %s" % str(_world_record.get("name", "?")))
+	lines.append("")
 	for island in _world["islands"]:
 		var marker := "  <- you are here" if int(island["id"]) == _island_id else ""
 		lines.append(

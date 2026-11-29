@@ -5,8 +5,6 @@ extends RefCounted
 ## load times and frame rates can be compared. Island shapes still come from the
 ## world seed. Later this will be generated randomly with the same data shape.
 
-const WORLD_PATH := "user://world.json"
-
 const SIZE_TILES := {
 	"small": Vector2i(48, 48),
 	"medium": Vector2i(80, 80),
@@ -62,15 +60,3 @@ static func generate_world(world_seed: int) -> Dictionary:
 		exits_a.append({"id": id_a, "to_island": edge[1], "to_exit": id_b, "to_name": island_b["name"]})
 		exits_b.append({"id": id_b, "to_island": edge[0], "to_exit": id_a, "to_name": island_a["name"]})
 	return {"seed": world_seed, "islands": islands}
-
-
-static func load_or_create_seed() -> int:
-	if FileAccess.file_exists(WORLD_PATH):
-		var data = JSON.parse_string(FileAccess.get_file_as_string(WORLD_PATH))
-		if data is Dictionary and data.has("seed"):
-			return int(data["seed"])
-	var new_seed: int = randi() % 1000000 + 1
-	var file := FileAccess.open(WORLD_PATH, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify({"seed": new_seed}))
-	return new_seed

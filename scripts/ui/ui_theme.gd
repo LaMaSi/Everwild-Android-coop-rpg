@@ -92,6 +92,9 @@ static func parchment_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", parchment_style())
 	panel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	# Panels stop touches by default, which blocks drag-scrolling when a thumb
+	# starts on one. PASS lets the scroll area underneath receive the drag.
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	return panel
 
 
