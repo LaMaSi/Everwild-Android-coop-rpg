@@ -21,6 +21,11 @@ Working notes, updated as decisions are made. "Decided" means the designers appr
 - In co-op, when one player uses an exit the other player gets a prompt asking whether to
   leave too, wherever they are. (Details still open: see the multiplayer questions.)
 - Islands are generated once when first entered, then saved as seed plus changes.
+- Multiplayer: two players on the same local network only. The host's phone holds the
+  world (islands, quests, world progress). Each player's character (attributes, inventory,
+  feats and flaws) stays on its owner's phone and is sent to the host when joining. Both
+  players may roam the whole island independently. Declining the exit prompt just closes
+  it: nothing changes for anyone.
 - Combat: simple top-down weapon swing first. Dodge and spells later. Not needed in the
   first build.
 - Death: placeholder overlay for now. Some resource loss is planned later.
