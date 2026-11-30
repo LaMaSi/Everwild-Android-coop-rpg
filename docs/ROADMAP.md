@@ -60,3 +60,9 @@ mechanics (6) need the combat, items and dungeon to exist before they can be des
 - Short sword (starting) and Long sword (reach, slower swing).
 - Travelling merchant event: camp with tent, campfire, crates and wagon; sells the Long sword.
 - Harvestable plants (Interact) that respawn.
+
+## v0.20 changes (unverified until CI + playtest)
+- Inventory is a grid of icon slots with a detail line and Equip/Use.
+- Pickup popups (coin/plant icon + text rising and fading); coin counter moved away from the screen corner.
+- Long sword: same hilt as the short sword, longer blade, faster swing than before; merchant is solid.
+- Stumps stay after reload; players continue where they were (also when switching character in a world).

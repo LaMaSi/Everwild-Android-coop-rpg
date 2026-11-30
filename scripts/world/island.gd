@@ -500,10 +500,9 @@ func _scatter_props() -> void:
 				prop_kind = "rock" if pick < 0.5 else ("rock2" if pick < 0.8 else "rock3")
 			var uid := y * cols + x
 			_prop_tiles[uid] = true
-			if (prop_kind == "tree" or prop_kind == "pine") and _gone(chopped, uid, TREE_RESPAWN):
-				continue
+			var is_stump := (prop_kind == "tree" or prop_kind == "pine") and _gone(chopped, uid, TREE_RESPAWN)
 			var prop = PropScript.new()
-			prop.kind = prop_kind
+			prop.kind = "stump" if is_stump else prop_kind
 			prop.uid = uid
 			prop.biome_id = str(spec["biome"])
 			prop.position = _snap(Vector2((x + 0.5) * TILE, (y + 1) * TILE - 4) + jitter)

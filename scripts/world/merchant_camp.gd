@@ -42,6 +42,7 @@ func _ready() -> void:
 	_add_block(Vector2(40, 12), -44.0, -2.0)
 	_add_block(Vector2(58, 14), 62.0, -2.0)
 	_add_block(Vector2(24, 10), 22.0, 0.0)
+	_add_block(Vector2(14, 8), 4.0, 12.0)
 
 	var label := Label.new()
 	label.text = display_name

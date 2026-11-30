@@ -40,12 +40,13 @@ var _base_offset := Vector2.ZERO
 
 func _ready() -> void:
 	health = int(HEALTH.get(kind, 10))
-	_shape = CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = COLLISION.get(kind, Vector2(14, 8))
-	_shape.shape = rect
-	_shape.position = Vector2(0, -rect.size.y * 0.5)
-	add_child(_shape)
+	if kind != "stump":
+		_shape = CollisionShape2D.new()
+		var rect := RectangleShape2D.new()
+		rect.size = COLLISION.get(kind, Vector2(14, 8))
+		_shape.shape = rect
+		_shape.position = Vector2(0, -rect.size.y * 0.5)
+		add_child(_shape)
 
 	_sprite = Sprite2D.new()
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

@@ -106,6 +106,7 @@ var _state_dirty := false
 var _save_timer := 0.0
 var _reveal_timer := 0.0
 var _shop_open := false
+var _selected_slot := ""
 
 
 func _ready() -> void:
@@ -135,6 +136,14 @@ func _ready() -> void:
 
 ## Starts (or restarts) the game in the given world with the given character.
 func _start_game(record: Dictionary, character: Dictionary) -> void:
+	# Where to continue: the place the previous character stood (same world), or
+	# the one this character last saved in this world.
+	var start := {}
+	if _player != null and _island != null and str(_world_record.get("id", "")) == str(record.get("id", "")):
+		start = _current_location()
+	else:
+		var saved: Dictionary = character.get("locations", {})
+		start = saved.get(str(record.get("id", "")), {})
 	_teardown_game()
 	_world_record = record
 	_character = character
@@ -154,7 +163,16 @@ func _start_game(record: Dictionary, character: Dictionary) -> void:
 	column.add_child(_build_controls_panel())
 	_build_loading_screen()
 	_build_death_screen()
-	_enter_island(0, -1)
+	var start_island := int(start.get("island", 0))
+	if start_island < 0 or start_island >= _world["islands"].size():
+		start_island = 0
+	_enter_island(start_island, -1)
+	if start.has("x"):
+		var spot := Vector2(float(start["x"]), float(start["y"]))
+		if _island.bounds().has_point(spot):
+			_player.position = spot
+			_camera.force_update_scroll()
+			_reveal_now()
 
 
 func _teardown_game() -> void:
@@ -298,8 +316,9 @@ func _build_gold_hud(area: Control) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 4)
 	area.add_child(row)
-	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
-	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	# Phones with a notch and round corners hide the very corner, so it sits lower and inwards.
+	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 0)
+	row.position = Vector2(22, 44)
 	var coin := TextureRect.new()
 	coin.texture = load(COIN_TEXTURE)
 	coin.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -685,7 +704,9 @@ func _interact() -> void:
 			Stats.add_item(_character, item_id)
 			Store.save_character(_character)
 			var info: Dictionary = GameData.items().get(item_id, {})
-			_toast("Picked %s" % str(info.get("name", item_id)))
+			FloatingText.spawn_pickup(
+				_player.get_parent(), plant.global_position + Vector2(0, -22), "res://assets/world/plant_%s.png" % item_id, "+1 %s" % str(info.get("name", item_id))
+			)
 			if _active_panel == "inventory":
 				_show_inventory()
 		return
@@ -1040,9 +1061,18 @@ func _on_island_state_changed() -> void:
 	_state_dirty = true
 
 
+func _current_location() -> Dictionary:
+	return {"island": _island_id, "x": snappedf(_player.position.x, 0.1), "y": snappedf(_player.position.y, 0.1)}
+
+
 func _save_world_now() -> void:
 	if _island != null and is_instance_valid(_island):
 		_island.save_seen()
+		if _player != null and not _player.is_dead and not _traveling:
+			var locations: Dictionary = _character.get("locations", {})
+			locations[str(_world_record.get("id", ""))] = _current_location()
+			_character["locations"] = locations
+			Store.save_character(_character)
 	if not _world_record.is_empty():
 		WorldStore.save_world(_world_record)
 	_state_dirty = false
@@ -1127,51 +1157,119 @@ func _weapon_line(weapon: Dictionary) -> String:
 	return "Damage %d, reach %d, swing %.2f s" % [damage, int(weapon.get("reach", 40)), float(weapon.get("cooldown", 0.5))]
 
 
+const SLOT_SIZE := 70.0
+const SLOT_COLUMNS := 4
+
+
+## One square of the inventory grid: a picture, a count and a marker if equipped.
+func _make_slot(icon_path: String, count: int, equipped: bool, selected: bool, handler: Callable) -> Button:
+	var slot := Button.new()
+	slot.custom_minimum_size = Vector2(SLOT_SIZE, SLOT_SIZE)
+	slot.toggle_mode = true
+	slot.button_pressed = selected
+	if handler.is_valid():
+		slot.pressed.connect(handler)
+	if icon_path != "" and ResourceLoader.exists(icon_path):
+		var picture := TextureRect.new()
+		picture.texture = load(icon_path)
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(picture)
+		picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+	else:
+		slot.disabled = true
+	if count > 1:
+		var number := Label.new()
+		number.text = "x%d" % count
+		number.add_theme_font_size_override("font_size", UiTheme.fs(12))
+		number.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		number.add_theme_constant_override("outline_size", 3)
+		number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(number)
+		number.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 5)
+	if equipped:
+		var mark := Label.new()
+		mark.text = "E"
+		mark.add_theme_font_size_override("font_size", UiTheme.fs(12))
+		mark.add_theme_color_override("font_color", UiTheme.GOLD)
+		mark.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		mark.add_theme_constant_override("outline_size", 3)
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(mark)
+		mark.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 5)
+	return slot
+
+
+func _select_slot(key: String) -> void:
+	_selected_slot = "" if _selected_slot == key else key
+	_show_inventory()
+
+
 func _show_inventory() -> void:
 	_active_panel = "inventory"
 	_panel_title.text = "Inventory"
 	_panel_body.text = ""
 	_clear_panel_actions()
 	_panel_actions.add_child(_coin_row(Stats.gold(_character)))
-	_panel_actions.add_child(UiTheme.ink_label("Weapons", 16))
+
 	var weapons := GameData.weapons()
+	var item_data := GameData.items()
 	var equipped := Stats.equipped_weapon_id(_character)
+	var grid := GridContainer.new()
+	grid.columns = SLOT_COLUMNS
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	var used := 0
 	for weapon_id in Stats.owned_weapons(_character):
 		var weapon: Dictionary = weapons.get(str(weapon_id), {})
 		if weapon.is_empty():
 			continue
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		var text := "%s%s\n%s" % [str(weapon.get("name", weapon_id)), "  (equipped)" if str(weapon_id) == equipped else "", _weapon_line(weapon)]
-		var label := UiTheme.ink_label(text, 14)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(label)
-		if str(weapon_id) != equipped:
-			var button := Button.new()
-			button.text = "Equip"
-			button.custom_minimum_size = Vector2(76, 40)
-			button.pressed.connect(_equip_weapon.bind(str(weapon_id)))
-			row.add_child(button)
-		_panel_actions.add_child(row)
-	_panel_actions.add_child(UiTheme.ink_label("Items", 16))
+		var key := "w:%s" % str(weapon_id)
+		var icon := "res://assets/weapons/%s.png" % str(weapon.get("sprite", weapon_id))
+		grid.add_child(_make_slot(icon, 1, str(weapon_id) == equipped, _selected_slot == key, _select_slot.bind(key)))
+		used += 1
 	var carried := Stats.items(_character)
-	if carried.is_empty():
-		_panel_actions.add_child(UiTheme.ink_label("Nothing yet. Pick plants with the Interact button.", 14))
-	var item_data := GameData.items()
 	for item_id in carried:
-		var info: Dictionary = item_data.get(str(item_id), {})
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		var text := "%s x%d\n%s" % [str(info.get("name", item_id)), int(carried[item_id]), str(info.get("description", ""))]
-		var label := UiTheme.ink_label(text, 14)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(label)
+		var key := "i:%s" % str(item_id)
+		var icon := "res://assets/world/plant_%s.png" % str(item_id)
+		grid.add_child(_make_slot(icon, int(carried[item_id]), false, _selected_slot == key, _select_slot.bind(key)))
+		used += 1
+	# Empty slots, so it looks like a bag with room left.
+	var total := maxi(SLOT_COLUMNS * 3, int(ceil(float(used) / SLOT_COLUMNS)) * SLOT_COLUMNS)
+	for i in range(used, total):
+		var empty := _make_slot("", 0, false, false, Callable())
+		empty.modulate = Color(1, 1, 1, 0.55)
+		grid.add_child(empty)
+	_panel_actions.add_child(grid)
+
+	# The chosen slot: what it is, and what can be done with it.
+	var parts := _selected_slot.split(":")
+	if parts.size() != 2:
+		_panel_actions.add_child(UiTheme.ink_label("Tap something to see what it does.", 14))
+		return
+	var what := parts[0]
+	var id := parts[1]
+	if what == "w" and weapons.has(id):
+		var weapon: Dictionary = weapons[id]
+		_panel_actions.add_child(UiTheme.ink_label(str(weapon.get("name", id)), 16))
+		_panel_actions.add_child(UiTheme.ink_label("%s\n%s" % [_weapon_line(weapon), str(weapon.get("description", ""))], 14))
+		var equip := Button.new()
+		equip.text = "Equipped" if id == equipped else "Equip"
+		equip.disabled = id == equipped
+		equip.custom_minimum_size = Vector2(0, 40)
+		equip.pressed.connect(_equip_weapon.bind(id))
+		_panel_actions.add_child(equip)
+	elif what == "i" and item_data.has(id) and Stats.item_count(_character, id) > 0:
+		var info: Dictionary = item_data[id]
+		_panel_actions.add_child(UiTheme.ink_label(str(info.get("name", id)), 16))
+		_panel_actions.add_child(UiTheme.ink_label(str(info.get("description", "")), 14))
 		var use := Button.new()
 		use.text = "Use"
-		use.custom_minimum_size = Vector2(76, 40)
-		use.pressed.connect(_use_item.bind(str(item_id)))
-		row.add_child(use)
-		_panel_actions.add_child(row)
+		use.custom_minimum_size = Vector2(0, 40)
+		use.pressed.connect(_use_item.bind(id))
+		_panel_actions.add_child(use)
 
 
 func _equip_weapon(weapon_id: String) -> void:
@@ -1358,9 +1456,7 @@ func _on_enemy_died(enemy: Node2D) -> void:
 	var gold_reward := randi_range(int(rules.get("slime_gold_min", 1)), int(rules.get("slime_gold_max", 3)))
 	Stats.add_gold(_character, gold_reward)
 	_update_gold()
-	FloatingText.spawn(
-		_player.get_parent(), enemy.global_position + Vector2(0, -20), "+%d" % gold_reward, Color(1.0, 0.85, 0.3), 24, 40.0, 1.0
-	)
+	FloatingText.spawn_pickup(_player.get_parent(), enemy.global_position + Vector2(0, -28), COIN_TEXTURE, "+%d" % gold_reward)
 	var levels := Stats.add_xp(_character, reward)
 	if levels > 0:
 		# Levelling up raises maximum life and mana and heals fully.

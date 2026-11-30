@@ -324,23 +324,26 @@ paint(px, {(3, 2), (4, 1), (2, 3)}, c(1.0, 0.95, 0.65))
 paint(px, rect(5, 3, 6, 8), dark(gold, 0.35))
 save("coin", px, (12, 12), c(0.45, 0.28, 0.05), folder="ui")
 
-# ---------------------------------------------------------------- long sword (swing 16x30, held 16x22)
+# ---------------------------------------------------------------- long sword
+# Same hilt as the short sword (guard 8 wide, handle 2 wide); only the blade is longer.
+steel, shine, tip = c(0.84, 0.86, 0.91), c(0.98, 0.99, 1.0), c(0.94, 0.96, 0.98)
+brass, grip = c(0.75, 0.59, 0.24), c(0.47, 0.31, 0.16)
 px = {}
-paint(px, rect(7, 3, 9, 20), c(0.84, 0.86, 0.91))
-paint(px, rect(8, 3, 8, 19), c(0.96, 0.97, 0.99))
-paint(px, {(8, 1), (8, 2), (7, 3), (9, 3)}, c(0.92, 0.94, 0.98))
-paint(px, rect(4, 21, 12, 22), c(0.75, 0.59, 0.24))
-paint(px, rect(7, 23, 9, 26), c(0.40, 0.26, 0.14))
-paint(px, rect(6, 27, 10, 27), c(0.75, 0.59, 0.24))
-save("long_sword", px, (16, 30), (30, 24, 34), folder="weapons")
+paint(px, rect(7, 3, 8, 19), steel)
+paint(px, rect(7, 4, 7, 18), shine)
+paint(px, {(7, 2), (8, 2)}, tip)
+paint(px, rect(4, 20, 11, 20), brass)
+paint(px, rect(7, 21, 8, 22), grip)
+paint(px, {(7, 23), (8, 23)}, brass)
+save("long_sword", px, (16, 26), (30, 24, 34), folder="weapons")
 px = {}
-paint(px, rect(7, 3, 9, 12), c(0.84, 0.86, 0.91))
-paint(px, rect(8, 3, 8, 11), c(0.96, 0.97, 0.99))
-paint(px, {(8, 1), (8, 2), (7, 3), (9, 3)}, c(0.92, 0.94, 0.98))
-paint(px, rect(5, 13, 11, 13), c(0.75, 0.59, 0.24))
-paint(px, rect(7, 14, 9, 16), c(0.40, 0.26, 0.14))
-paint(px, rect(6, 17, 10, 17), c(0.75, 0.59, 0.24))
-save("long_sword_held", px, (16, 22), (30, 24, 34), folder="weapons")
+paint(px, rect(7, 3, 8, 10), steel)
+paint(px, rect(7, 4, 7, 9), shine)
+paint(px, {(7, 2), (8, 2)}, tip)
+paint(px, rect(5, 11, 10, 11), brass)
+paint(px, rect(7, 12, 8, 13), grip)
+paint(px, {(7, 14), (8, 14)}, brass)
+save("long_sword_held", px, (16, 16), (30, 24, 34), folder="weapons")
 
 # ---------------------------------------------------------------- contact sheet
 names = [
