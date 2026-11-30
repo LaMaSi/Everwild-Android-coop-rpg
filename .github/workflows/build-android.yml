@@ -83,7 +83,7 @@ jobs:
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" smoke2b.log; then
             echo "Smoke test 2b found errors"; exit 1
           fi
-          rm -rf ~/.local/share/godot/app_userdata/Everwild
+          rm -rf ~/.local/share/godot/app_userdata/"Everwild Alt"
 
       - name: Smoke test 3 (generate every island, check exits and locations)
         run: |
