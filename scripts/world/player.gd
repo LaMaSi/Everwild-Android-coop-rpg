@@ -10,10 +10,13 @@ signal died
 
 const FloatingText = preload("res://scripts/world/floating_text.gd")
 const SPEED := 140.0
-const SPRITE_DIR := "res://assets/sprites/"
 const WEAPON_DIR := "res://assets/weapons/"
 const BASE_OFFSET_Y := -14.0
 const HIT_INVULNERABLE_TIME := 0.8
+## Where the weapon is held, per character sprite (the right hand), in pixels
+## from the feet. Sprites not listed use DEFAULT_HAND.
+const DEFAULT_HAND := Vector2(9, -7)
+const HANDS := {"werewolf": Vector2(12, -5)}
 
 var move_input := Vector2.ZERO
 var facing := Vector2.DOWN
@@ -28,6 +31,7 @@ var _sprite: Sprite2D
 var _weapon_node: Node2D
 var _weapon_sprite: Sprite2D
 var _held_sprite: Sprite2D
+var _hand := DEFAULT_HAND
 var _trail_timer := 0.0
 var _anim_time := 0.0
 var _was_moving := false
@@ -44,9 +48,10 @@ func _init() -> void:
 	add_to_group("players")
 
 
-func setup(sprite_id: String) -> void:
+func setup(sprite_id: String, texture: Texture2D) -> void:
+	_hand = HANDS.get(sprite_id, DEFAULT_HAND)
 	_sprite = Sprite2D.new()
-	_sprite.texture = load(SPRITE_DIR + sprite_id + ".png")
+	_sprite.texture = texture
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sprite.offset = Vector2(0, BASE_OFFSET_Y)
 	add_child(_sprite)
@@ -206,7 +211,7 @@ func _process(delta: float) -> void:
 	# The weapon in the hand, on the side the character faces.
 	var side := -1.0 if _sprite.flip_h else 1.0
 	_held_sprite.visible = _swinging <= 0.0 and not is_dead and _held_sprite.texture != null
-	_held_sprite.position = Vector2(side * 9.0 + offset.x, -7.0 + (offset.y - BASE_OFFSET_Y))
+	_held_sprite.position = Vector2(side * _hand.x + offset.x, _hand.y + (offset.y - BASE_OFFSET_Y))
 	_held_sprite.rotation = side * 0.3
 	_held_sprite.modulate = Color(tint.r, tint.g, tint.b, tint.a)
 

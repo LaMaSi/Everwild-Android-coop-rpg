@@ -1,0 +1,16 @@
+{
+  "_note": "Selectable character icons. color_a and color_b name the two colour sliders (which pixels they change is defined by assets/sprites/masks/<id>.png).",
+  "sprites": [
+    {"id": "adventurer", "name": "Adventurer", "color_a": "Clothes", "color_b": "Hair"},
+    {"id": "long_hair", "name": "Long hair", "color_a": "Clothes", "color_b": "Hair"},
+    {"id": "wizard", "name": "Wizard", "color_a": "Robe", "color_b": "Beard"},
+    {"id": "witch", "name": "Witch", "color_a": "Robe and hat", "color_b": "Hair"},
+    {"id": "rogue_m", "name": "Hooded rogue", "color_a": "Cloak", "color_b": "Scarf"},
+    {"id": "rogue_f", "name": "Hooded rogue", "color_a": "Cloak", "color_b": "Scarf and braid"},
+    {"id": "knight", "name": "Knight", "color_a": "Tabard", "color_b": "Armor"},
+    {"id": "bard_m", "name": "Bard", "color_a": "Clothes", "color_b": "Hat"},
+    {"id": "bard_f", "name": "Bard", "color_a": "Clothes", "color_b": "Hat"},
+    {"id": "demon", "name": "Demon", "color_a": "Clothes", "color_b": "Skin"},
+    {"id": "werewolf", "name": "Werewolf", "color_a": "Belly", "color_b": "Fur"}
+  ]
+}

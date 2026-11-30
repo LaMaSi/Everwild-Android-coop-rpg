@@ -14,8 +14,7 @@ signal cancelled
 
 const GameData = preload("res://scripts/character/game_data.gd")
 const UiTheme = preload("res://scripts/ui/ui_theme.gd")
-const SPRITE_IDS := ["adventurer", "long_hair", "wizard", "demon", "werewolf"]
-const SPRITE_DIR := "res://assets/sprites/"
+const CharacterSprites = preload("res://scripts/character/character_sprites.gd")
 const ICON_DIR := "res://assets/ui/icons/"
 const CATEGORY_ORDER := {
 	"feat": ["minor", "strong", "very_strong"],
@@ -30,6 +29,14 @@ var _entries: Array = []
 var _stats: Dictionary = {}
 var _selected: Array = []
 var _sprite_id := "adventurer"
+var _hue_a := 0.0
+var _hue_b := 0.0
+var _sprites: Array = []
+var _icon_rects: Dictionary = {}
+var _slider_a: HSlider
+var _slider_b: HSlider
+var _slider_a_label: Label
+var _slider_b_label: Label
 
 var _scroll: ScrollContainer
 var _review: Control
@@ -52,6 +59,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_rules = GameData.rules()
 	_entries = GameData.feats_and_flaws()
+	_sprites = GameData.sprites()
+	if _sprites.is_empty():
+		_sprites = [{"id": "adventurer", "name": "Adventurer", "color_a": "Clothes", "color_b": "Hair"}]
 
 	_add_background(self)
 
@@ -199,27 +209,78 @@ func _build_name_row() -> Control:
 
 
 func _build_icon_row() -> Control:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 6)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+
+	# The icons wrap onto several rows, so any number of characters fits.
+	var flow := HFlowContainer.new()
+	flow.alignment = FlowContainer.ALIGNMENT_CENTER
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	box.add_child(flow)
 	var group := ButtonGroup.new()
-	for id in SPRITE_IDS:
+	for sprite in _sprites:
+		var id := str(sprite["id"])
 		var button := Button.new()
 		button.toggle_mode = true
 		button.button_group = group
 		button.button_pressed = id == _sprite_id
 		button.custom_minimum_size = Vector2(56, 64)
 		button.pressed.connect(_on_icon_pressed.bind(id))
-		row.add_child(button)
+		flow.add_child(button)
 		var texture := TextureRect.new()
-		texture.texture = load(SPRITE_DIR + id + ".png")
+		texture.texture = CharacterSprites.texture(id, 0.0, 0.0)
 		texture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		button.add_child(texture)
 		texture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
-	return row
+		_icon_rects[id] = texture
+
+	# Two colour sliders for the chosen icon. What they colour depends on the icon.
+	_slider_a_label = _label("", 14)
+	box.add_child(_slider_a_label)
+	_slider_a = _make_slider()
+	_slider_a.value_changed.connect(_on_slider_changed)
+	box.add_child(_slider_a)
+	_slider_b_label = _label("", 14)
+	box.add_child(_slider_b_label)
+	_slider_b = _make_slider()
+	_slider_b.value_changed.connect(_on_slider_changed)
+	box.add_child(_slider_b)
+	_update_slider_labels()
+	return box
+
+
+func _make_slider() -> HSlider:
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.01
+	slider.value = 0.0
+	slider.custom_minimum_size = Vector2(0, 36)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return slider
+
+
+func _sprite_info(id: String) -> Dictionary:
+	for sprite in _sprites:
+		if str(sprite["id"]) == id:
+			return sprite
+	return {}
+
+
+func _update_slider_labels() -> void:
+	var info := _sprite_info(_sprite_id)
+	_slider_a_label.text = "Colour: %s" % str(info.get("color_a", "Clothes"))
+	_slider_b_label.text = "Colour: %s" % str(info.get("color_b", "Hair"))
+
+
+func _on_slider_changed(_value: float) -> void:
+	_hue_a = _slider_a.value
+	_hue_b = _slider_b.value
+	(_icon_rects[_sprite_id] as TextureRect).texture = CharacterSprites.texture(_sprite_id, _hue_a, _hue_b)
 
 
 func _build_points() -> Control:
@@ -554,7 +615,14 @@ func _on_entry_toggled(pressed: bool, id: String) -> void:
 
 
 func _on_icon_pressed(id: String) -> void:
+	# Restore the icon we are leaving, and start the new one with its own colours.
+	(_icon_rects[_sprite_id] as TextureRect).texture = CharacterSprites.texture(_sprite_id, 0.0, 0.0)
 	_sprite_id = id
+	_hue_a = 0.0
+	_hue_b = 0.0
+	_slider_a.set_value_no_signal(0.0)
+	_slider_b.set_value_no_signal(0.0)
+	_update_slider_labels()
 
 
 func _on_name_changed(_text: String) -> void:
@@ -623,7 +691,7 @@ func _show_review() -> void:
 		)
 	)
 	_review_text.text = "\n".join(lines)
-	_review_icon.texture = load(SPRITE_DIR + _sprite_id + ".png")
+	_review_icon.texture = CharacterSprites.texture(_sprite_id, _hue_a, _hue_b)
 	_scroll.visible = false
 	_review.visible = true
 
@@ -642,8 +710,23 @@ func _on_confirm_pressed() -> void:
 		"id": "%d-%d" % [int(Time.get_unix_time_from_system()), randi()],
 		"name": _name_edit.text.strip_edges(),
 		"sprite_id": _sprite_id,
+		"colors": {"a": _hue_a, "b": _hue_b},
 		"stats": _stats.duplicate(),
 		"feats": _selected.filter(func(id): return _entry(id).get("kind", "") == "feat"),
 		"flaws": _selected.filter(func(id): return _entry(id).get("kind", "") == "flaw"),
 	}
 	finished.emit(character)
+
+
+## The system "back" gesture: closes the topmost thing inside this screen, and
+## finally leaves the screen (emitting `cancelled`) if it was allowed to.
+func handle_back() -> void:
+	if _review != null and _review.visible:
+		_hide_review()
+		return
+	for kind in _pickers:
+		if (_pickers[kind] as Control).visible:
+			_close_picker(kind)
+			return
+	if allow_cancel:
+		cancelled.emit()

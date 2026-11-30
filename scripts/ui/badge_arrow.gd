@@ -1,5 +1,5 @@
 extends Control
-## A small golden up-arrow, drawn in a corner of a button to say "something to
+## A small green up-arrow, drawn in a corner of a button to say "something to
 ## spend here" (used on the Status button when attribute points are available).
 
 
@@ -11,5 +11,5 @@ func _ready() -> void:
 func _draw() -> void:
 	draw_colored_polygon(
 		PackedVector2Array([Vector2(size.x * 0.5, 0), Vector2(size.x, size.y), Vector2(0, size.y)]),
-		Color(1.0, 0.82, 0.25)
+		Color(0.45, 0.95, 0.6)
 	)

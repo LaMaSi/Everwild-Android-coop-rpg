@@ -69,12 +69,12 @@ outline(slime).resize((32, 32), Image.NEAREST).save(f"{out}/sprites/slime.png", 
 # A short sword pointing up (the game rotates it during a swing).
 sword = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
 d = ImageDraw.Draw(sword)
-d.rectangle([7, 1, 8, 10], fill=(215, 220, 232, 255))
-d.point([(7, 0), (8, 0)], fill=(240, 244, 250, 255))
-d.line([(7, 2), (7, 9)], fill=(250, 252, 255, 255))
+d.rectangle([7, 2, 8, 10], fill=(215, 220, 232, 255))
+d.point([(7, 1), (8, 1)], fill=(240, 244, 250, 255))
+d.line([(7, 3), (7, 9)], fill=(250, 252, 255, 255))
 d.rectangle([4, 11, 11, 11], fill=(190, 150, 60, 255))
-d.rectangle([7, 12, 8, 14], fill=(120, 80, 40, 255))
-d.point([(7, 15), (8, 15)], fill=(190, 150, 60, 255))
+d.rectangle([7, 12, 8, 13], fill=(120, 80, 40, 255))
+d.point([(7, 14), (8, 14)], fill=(190, 150, 60, 255))
 outline(sword).resize((32, 32), Image.NEAREST).save(f"{out}/weapons/short_sword.png", optimize=True)
 
 sheet = Image.new("RGBA", (120, 64), (60, 90, 60, 255))

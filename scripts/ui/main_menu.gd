@@ -16,7 +16,7 @@ const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 const CreationScript = preload("res://scripts/ui/character_creation.gd")
 const CharacterStore = preload("res://scripts/character/character_store.gd")
 const WorldStore = preload("res://scripts/world/world_store.gd")
-const SPRITE_DIR := "res://assets/sprites/"
+const CharacterSprites = preload("res://scripts/character/character_sprites.gd")
 
 ## True when opened from inside a game: the menu then starts with "Change
 ## character", "Return to menu" and "Back to game".
@@ -24,6 +24,7 @@ var in_game := false
 ## The world being played when opened from inside a game.
 var current_world: Dictionary = {}
 
+var _page := ""
 var _mode := ""
 var _world: Dictionary = {}
 var _content: VBoxContainer
@@ -120,9 +121,11 @@ func _error(text: String) -> void:
 ## The in-game menu.
 func _show_root() -> void:
 	_clear()
+	_page = "root"
 	_mode = ""
 	_title("Menu")
 	_text("World: %s" % str(current_world.get("name", "?")))
+	_text("The game is paused while this menu is open.")
 	_button("Change character", _start_flow.bind("change"))
 	_button("Return to menu", _show_main)
 	_button("Back to game", closed.emit)
@@ -131,6 +134,7 @@ func _show_root() -> void:
 ## The main menu: host or join a world.
 func _show_main() -> void:
 	_clear()
+	_page = "main"
 	_mode = ""
 	_title("Main menu")
 	_button("Host world", _start_flow.bind("host"))
@@ -152,6 +156,7 @@ func _start_flow(mode: String) -> void:
 
 func _show_worlds() -> void:
 	_clear()
+	_page = "worlds"
 	_title("Host a world")
 	var worlds := WorldStore.list_worlds()
 	if worlds.is_empty():
@@ -166,6 +171,7 @@ func _show_worlds() -> void:
 
 func _show_new_world() -> void:
 	_clear()
+	_page = "new_world"
 	_title("New world")
 	_text("Give your world a name.")
 	_name_edit = LineEdit.new()
@@ -193,6 +199,7 @@ func _choose_world(world: Dictionary) -> void:
 
 func _show_characters() -> void:
 	_clear()
+	_page = "characters"
 	_title("Choose your character")
 	if _mode == "host":
 		_text("World: %s" % str(_world.get("name", "?")))
@@ -210,10 +217,8 @@ func _show_characters() -> void:
 			"%s    (%d feats, %d flaws)" % [str(character.get("name", "?")), feats.size(), flaws.size()],
 			_choose_character.bind(character)
 		)
-		var icon_path := SPRITE_DIR + str(character.get("sprite_id", "adventurer")) + ".png"
-		if ResourceLoader.exists(icon_path):
-			button.icon = load(icon_path)
-			button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		button.icon = CharacterSprites.for_character(character)
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_button("New character", _start_creation, true)
 	var back_page := _show_main
 	if _mode == "host":
@@ -234,6 +239,7 @@ func _choose_character(character: Dictionary) -> void:
 
 func _show_join_pending(character: Dictionary) -> void:
 	_clear()
+	_page = "join_pending"
 	_title("Join a world")
 	var info := (
 		"Joining is not built yet.\n\nNext step: this phone will look for worlds hosted on your Wi-Fi "
@@ -265,3 +271,30 @@ func _remove_creation() -> void:
 	if _creation != null:
 		_creation.queue_free()
 		_creation = null
+
+
+## The system "back" gesture: goes back one step, and closes the menu from the
+## in-game start page. On the very first page of a fresh start it does nothing.
+func handle_back() -> void:
+	if _creation != null:
+		_creation.handle_back()
+		return
+	match _page:
+		"root":
+			closed.emit()
+		"main":
+			if in_game:
+				_show_root()
+		"worlds":
+			_show_main()
+		"new_world":
+			_show_worlds()
+		"characters":
+			if _mode == "host":
+				_show_worlds()
+			elif _mode == "change":
+				_show_root()
+			else:
+				_show_main()
+		"join_pending":
+			_show_characters()

@@ -48,3 +48,11 @@ static func weapons() -> Dictionary:
 	if data is Dictionary and data.has("weapons"):
 		return data["weapons"]
 	return {}
+
+
+## The selectable character icons from data/sprites.json (id, name, slider names).
+static func sprites() -> Array:
+	var data = load_json("res://data/sprites.json")
+	if data is Dictionary and data.has("sprites"):
+		return data["sprites"]
+	return []

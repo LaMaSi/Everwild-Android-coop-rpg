@@ -23,6 +23,8 @@ const SessionStore = preload("res://scripts/character/session_store.gd")
 const Stats = preload("res://scripts/character/character_stats.gd")
 const FloatingText = preload("res://scripts/world/floating_text.gd")
 const BadgeArrowScript = preload("res://scripts/ui/badge_arrow.gd")
+const XpBarScript = preload("res://scripts/ui/xp_bar.gd")
+const CharacterSprites = preload("res://scripts/character/character_sprites.gd")
 const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 
 const WORLD_ZOOM := 1.0
@@ -30,6 +32,7 @@ const CONTROLS_HEIGHT := 190.0
 ## Menu panels cover the lower part of the world; the top part stays visible and
 ## the camera shifts so the player is always in it.
 const PANEL_TOP := 0.42
+const PANEL_SLIDE_TIME := 0.22
 
 const MENU_BUTTONS := [
 	["inventory", "Items"],
@@ -66,7 +69,12 @@ var _panel_actions: VBoxContainer
 var _life_row: Control
 var _level_label: Label
 var _death_screen: ColorRect
-var _xp_bar: ProgressBar
+var _xp_bar: Control
+var _world_area: Control
+var _status_glow: Panel
+var _status_tween: Tween
+var _panel_tween: Tween
+var _panel_open := false
 var _status_button: Button
 var _status_arrow: Control
 var _active_panel := ""
@@ -143,9 +151,16 @@ func _teardown_game() -> void:
 	_viewport = null
 	_camera = null
 	_debug_label = null
+	if _status_tween != null:
+		_status_tween.kill()
 	_xp_bar = null
+	_world_area = null
 	_status_button = null
 	_status_arrow = null
+	_status_glow = null
+	_status_tween = null
+	_panel_tween = null
+	_panel_open = false
 	_panel = null
 	_active_panel = ""
 	_traveling = false
@@ -192,6 +207,7 @@ func _build_world_area() -> Control:
 	area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	area.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	area.clip_contents = true
+	_world_area = area
 
 	var container := SubViewportContainer.new()
 	container.stretch = true
@@ -205,7 +221,7 @@ func _build_world_area() -> Control:
 	_world = WorldGen.generate_world(int(_world_record.get("seed", 1)))
 
 	_player = PlayerScript.new()
-	_player.setup(str(_character.get("sprite_id", "adventurer")))
+	_player.setup(str(_character.get("sprite_id", "adventurer")), CharacterSprites.for_character(_character))
 	var weapon := Stats.equipped_weapon(_character)
 	_player.set_weapon(weapon, Stats.weapon_damage(_character, weapon))
 	_player.set_health_values(Stats.max_life(_character))
@@ -244,37 +260,54 @@ func _build_panel(parent: Control) -> void:
 	_panel.visible = false
 	parent.add_child(_panel)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
-	_panel.anchor_top = PANEL_TOP
+	_panel.anchor_top = 1.0  # closed: just below the world; it slides up to PANEL_TOP
 	_panel.offset_top = 0.0
 	# Only the parchment background is see-through, not the text on it.
 	_panel.self_modulate = Color(1, 1, 1, 0.9)
+	# Tighter than the default so more fits (the panel is short).
+	var style := UiTheme.parchment_style()
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	_panel.add_theme_stylebox_override("panel", style)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 4)
 	_panel.add_child(box)
 
-	_panel_title = UiTheme.ink_label("", 24)
+	# One slim header row: the title and a close button, instead of a big
+	# heading, a divider and a bottom button.
+	var header := HBoxContainer.new()
+	box.add_child(header)
+	_panel_title = UiTheme.ink_label("", 18, false)
 	_panel_title.add_theme_font_override("font", UiTheme.title_font())
-	box.add_child(_panel_title)
-	box.add_child(UiTheme.ornament(UiTheme.DIVIDER, 12))
-
-	_panel_body = UiTheme.ink_label("", 16)
-	box.add_child(_panel_body)
-
-	# Extra controls for a panel (the character sheet's attribute rows).
-	_panel_actions = VBoxContainer.new()
-	_panel_actions.add_theme_constant_override("separation", 4)
-	box.add_child(_panel_actions)
-
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(spacer)
-
+	_panel_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_panel_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(_panel_title)
 	var close := Button.new()
-	close.text = "Close"
-	close.custom_minimum_size = Vector2(0, 44)
+	close.text = "X"
+	close.custom_minimum_size = Vector2(44, 32)
 	close.pressed.connect(_close_panel)
-	box.add_child(close)
+	header.add_child(close)
+
+	# Everything else scrolls, so long panels (the status) never get cut off.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 6)
+	scroll.add_child(content)
+
+	# Extra controls for a panel (the status panel's attribute rows) come first.
+	_panel_actions = VBoxContainer.new()
+	_panel_actions.add_theme_constant_override("separation", 2)
+	content.add_child(_panel_actions)
+
+	_panel_body = UiTheme.ink_label("", 15)
+	content.add_child(_panel_body)
 
 
 # --- HUD strips ----------------------------------------------------------
@@ -355,15 +388,7 @@ func _make_bar(label_text: String, color: Color, current: int, maximum: int) -> 
 
 
 func _build_xp_bar() -> Control:
-	_xp_bar = ProgressBar.new()
-	_xp_bar.custom_minimum_size = Vector2(0, 6)
-	_xp_bar.show_percentage = false
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.55, 0.82, 1.0)
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.07, 0.09, 0.13)
-	_xp_bar.add_theme_stylebox_override("fill", fill)
-	_xp_bar.add_theme_stylebox_override("background", back)
+	_xp_bar = XpBarScript.new()
 	_update_xp_bar()
 	return _xp_bar
 
@@ -372,52 +397,84 @@ func _update_xp_bar() -> void:
 	if not is_instance_valid(_xp_bar):
 		return
 	if Stats.is_max_level(_character):
-		_xp_bar.max_value = 1
-		_xp_bar.value = 1
+		_xp_bar.set_progress(1.0, 1.0)
 	else:
-		_xp_bar.max_value = Stats.xp_needed(Stats.level(_character))
-		_xp_bar.value = Stats.xp(_character)
+		_xp_bar.set_progress(Stats.xp(_character), Stats.xp_needed(Stats.level(_character)))
 
 
-## Gold border and arrow on the Status button while there are points to spend.
+## A green pulsing glow and arrow on the Status button while there are points to
+## spend (green, so it is not confused with the gold of a selected item).
 func _update_status_badge() -> void:
 	if not is_instance_valid(_status_button):
 		return
 	var has_points := Stats.unspent_points(_character) > 0
 	_status_arrow.visible = has_points
-	for style_name in ["normal", "hover", "pressed"]:
-		if has_points:
-			_status_button.add_theme_stylebox_override(
-				style_name, UiTheme.flat(Color(0.22, 0.16, 0.07), Color(1.0, 0.82, 0.25), 3)
-			)
-		else:
-			_status_button.remove_theme_stylebox_override(style_name)
+	_status_glow.visible = has_points
+	if has_points:
+		if _status_tween == null or not _status_tween.is_valid():
+			_status_tween = create_tween().set_loops()
+			_status_tween.tween_property(_status_glow, "modulate:a", 0.3, 0.7)
+			_status_tween.tween_property(_status_glow, "modulate:a", 1.0, 0.7)
+	elif _status_tween != null:
+		_status_tween.kill()
+		_status_tween = null
 
 
-## The bar fills, flashes and throws a few sparks; then it shows the new level.
+## Level-up celebration: the bar fills and flares, and confetti flies in from the
+## edges of the game area.
 func _play_level_up_effect() -> void:
 	if not is_instance_valid(_xp_bar):
 		return
-	_xp_bar.value = _xp_bar.max_value
-	_xp_bar.modulate = Color(2.6, 2.6, 2.8)
-	var flash := create_tween()
-	flash.tween_property(_xp_bar, "modulate", Color.WHITE, 0.5)
-	var spark_rng := RandomNumberGenerator.new()
-	spark_rng.randomize()
-	for i in 12:
-		var spark := ColorRect.new()
-		spark.color = Color(0.75, 0.92, 1.0)
-		spark.size = Vector2(4, 4)
-		spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		spark.position = Vector2(_xp_bar.size.x * spark_rng.randf(), 1)
-		_xp_bar.add_child(spark)
-		var tween := spark.create_tween()
-		tween.set_parallel(true)
-		tween.tween_property(spark, "position:y", -spark_rng.randf_range(14.0, 34.0), 0.5)
-		tween.tween_property(spark, "modulate:a", 0.0, 0.5)
-		tween.chain().tween_callback(spark.queue_free)
-	await get_tree().create_timer(0.55).timeout
+	_xp_bar.set_progress(1.0, 1.0)
+	_xp_bar.play_flash()
+	_play_confetti()
+	await get_tree().create_timer(0.7).timeout
 	_update_xp_bar()
+
+
+func _play_confetti() -> void:
+	if not is_instance_valid(_world_area):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var area_size := _world_area.size
+	var colors := [
+		Color(1.0, 0.82, 0.25),
+		Color(0.95, 0.3, 0.35),
+		Color(0.35, 0.75, 1.0),
+		Color(0.5, 0.9, 0.5),
+		Color(0.95, 0.5, 0.85),
+		Color(1.0, 1.0, 1.0),
+	]
+	for i in 60:
+		var piece := ColorRect.new()
+		piece.color = colors[rng.randi() % colors.size()]
+		piece.size = Vector2(rng.randf_range(4.0, 8.0), rng.randf_range(3.0, 5.0))
+		piece.pivot_offset = piece.size * 0.5
+		piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var edge := rng.randi() % 3
+		var start := Vector2.ZERO
+		var inward := Vector2.ZERO
+		if edge == 0:
+			start = Vector2(-6.0, rng.randf_range(0.0, area_size.y * 0.8))
+			inward = Vector2(1, 0)
+		elif edge == 1:
+			start = Vector2(area_size.x + 2.0, rng.randf_range(0.0, area_size.y * 0.8))
+			inward = Vector2(-1, 0)
+		else:
+			start = Vector2(rng.randf_range(0.0, area_size.x), -6.0)
+			inward = Vector2(0, 1)
+		piece.position = start
+		_world_area.add_child(piece)
+		var target := start + inward * rng.randf_range(70.0, 190.0) + Vector2(rng.randf_range(-30.0, 30.0), rng.randf_range(60.0, 170.0))
+		var duration := rng.randf_range(0.9, 1.6)
+		var tween := piece.create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(piece, "position:x", target.x, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(piece, "position:y", target.y, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_property(piece, "rotation", rng.randf_range(-7.0, 7.0), duration)
+		tween.tween_property(piece, "modulate:a", 0.0, duration * 0.4).set_delay(duration * 0.6)
+		tween.chain().tween_callback(piece.queue_free)
 
 
 func _build_menu_strip() -> Control:
@@ -441,10 +498,38 @@ func _build_menu_strip() -> Control:
 		row.add_child(button)
 		if entry[0] == "character":
 			_status_button = button
+			button.text = ""
+			# The text and the arrow sit side by side, centred in the button.
+			var content := HBoxContainer.new()
+			content.alignment = BoxContainer.ALIGNMENT_CENTER
+			content.add_theme_constant_override("separation", 3)
+			content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			button.add_child(content)
+			content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			var status_text := Label.new()
+			status_text.text = str(entry[1])
+			status_text.add_theme_font_size_override("font_size", 14)
+			status_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			status_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			content.add_child(status_text)
 			_status_arrow = BadgeArrowScript.new()
 			_status_arrow.visible = false
-			button.add_child(_status_arrow)
-			_status_arrow.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 4)
+			_status_arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			content.add_child(_status_arrow)
+			# A soft pulsing green glow around the button.
+			_status_glow = Panel.new()
+			_status_glow.visible = false
+			_status_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var glow := StyleBoxFlat.new()
+			glow.bg_color = Color(0, 0, 0, 0)
+			glow.border_color = Color(0.45, 0.95, 0.6)
+			glow.set_border_width_all(2)
+			glow.set_corner_radius_all(6)
+			glow.shadow_color = Color(0.4, 1.0, 0.6, 0.55)
+			glow.shadow_size = 7
+			_status_glow.add_theme_stylebox_override("panel", glow)
+			button.add_child(_status_glow)
+			_status_glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_update_status_badge()
 	return strip
 
@@ -538,14 +623,30 @@ func _toggle_panel(panel_id: String) -> void:
 	else:
 		_panel_title.text = PANELS[panel_id][0]
 		_panel_body.text = PANELS[panel_id][1]
-	_panel.visible = true
-	_shift_camera(true)
+	if not _panel_open:
+		_panel_open = true
+		_slide_panel(true)
 
 
 func _close_panel() -> void:
 	_active_panel = ""
-	_panel.visible = false
-	_shift_camera(false)
+	if _panel_open:
+		_panel_open = false
+		_slide_panel(false)
+
+
+## The panel and the camera move together, so the two feel like one motion.
+func _slide_panel(opening: bool) -> void:
+	if _panel_tween != null and _panel_tween.is_valid():
+		_panel_tween.kill()
+	_panel.visible = true
+	_panel_tween = create_tween()
+	_panel_tween.tween_property(_panel, "anchor_top", PANEL_TOP if opening else 1.0, PANEL_SLIDE_TIME).set_trans(
+		Tween.TRANS_QUAD
+	).set_ease(Tween.EASE_OUT)
+	if not opening:
+		_panel_tween.tween_callback(func(): _panel.visible = false)
+	_shift_camera(opening)
 
 
 ## Moves the view so the player stays in the visible strip above an open panel.
@@ -556,7 +657,9 @@ func _shift_camera(panel_open: bool) -> void:
 	if panel_open:
 		shift = (0.5 - PANEL_TOP * 0.5) * float(_viewport.size.y) / WORLD_ZOOM
 	var tween := create_tween()
-	tween.tween_property(_camera, "offset", Vector2(0, -14.0 + shift), 0.2)
+	tween.tween_property(_camera, "offset", Vector2(0, -14.0 + shift), PANEL_SLIDE_TIME).set_trans(
+		Tween.TRANS_QUAD
+	).set_ease(Tween.EASE_OUT)
 
 
 func _clear_panel_actions() -> void:
@@ -604,7 +707,7 @@ func _show_sheet() -> void:
 	var heading := "Attributes"
 	if points > 0:
 		heading += "   (%d point%s to spend)" % [points, "" if points == 1 else "s"]
-	var heading_label := UiTheme.ink_label(heading, 18)
+	var heading_label := UiTheme.ink_label(heading, 16)
 	_panel_actions.add_child(heading_label)
 	var rules := GameData.rules()
 	var info: Dictionary = rules.get("stat_info", {})
@@ -793,7 +896,13 @@ func _on_enemy_died(enemy: Node2D) -> void:
 		# Levelling up raises maximum life and heals fully.
 		_player.set_health_values(Stats.max_life(_character))
 		FloatingText.spawn(
-			_player.get_parent(), _player.global_position + Vector2(0, -56), "LVL +%d" % levels, Color(1.0, 0.85, 0.3), 18
+			_player.get_parent(),
+			_player.global_position + Vector2(-40, -60),
+			"LVL +%d" % levels,
+			Color(1.0, 0.85, 0.3),
+			34,
+			50.0,
+			1.6
 		)
 		_update_level_label()
 		_update_status_badge()
@@ -840,3 +949,20 @@ func _on_respawn_pressed() -> void:
 	_player.respawn()
 	_player.position = _island.spawn_for_exit(-1)
 	_camera.force_update_scroll()
+
+
+# --- The system "back" gesture (Android) -------------------------------------
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_handle_back()
+
+
+## Closes the topmost overlay. With nothing open it does nothing (it does not
+## quit the game).
+func _handle_back() -> void:
+	if _menu != null:
+		_menu.handle_back()
+	elif _panel_open:
+		_close_panel()
