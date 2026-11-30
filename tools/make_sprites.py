@@ -33,8 +33,7 @@ def base(skin, outfit, outfit2, legs, boots):
 def adventurer():
     g=base(SKIN,(70,120,70),(110,70,40),(90,70,50),(60,40,30))
     rect(g,5,2,10,3,(110,70,40)); px(g,[(5,4),(10,4)],(110,70,40))  # short brown hair
-    rect(g,13,5,13,9,(200,205,215)); px(g,[(13,4)],(235,235,245))   # sword blade
-    rect(g,12,10,14,10,(140,100,40)); px(g,[(13,11)],(110,70,40))   # guard/hilt
+    # (no weapon drawn: the equipped weapon is shown in the hand by the game)
     return g
 
 def longhair():
@@ -42,7 +41,7 @@ def longhair():
     H=(230,200,90)
     rect(g,5,2,10,3,H); rect(g,4,3,4,10,H); rect(g,11,3,11,10,H)  # long blonde hair
     px(g,[(5,4),(10,4)],H)
-    rect(g,13,6,13,10,(150,100,50)); px(g,[(13,5)],(200,205,215))  # dagger/bow stub
+    # (no weapon drawn: the equipped weapon is shown in the hand by the game)
     return g
 
 def wizard():
@@ -54,7 +53,7 @@ def wizard():
     px(g,[(8,2)],(240,200,90))
     rect(g,5,4,10,7,SKIN); px(g,[(6,5),(9,5)],EYE)
     rect(g,6,7,9,9,(230,230,235))                                   # long beard
-    rect(g,13,3,13,12,(120,80,40)); px(g,[(13,2),(12,2),(14,2)],(120,220,240))  # staff
+    # (no weapon drawn: the equipped weapon is shown in the hand by the game)
     return g
 
 def demon():

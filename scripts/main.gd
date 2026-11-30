@@ -21,16 +21,21 @@ const Store = preload("res://scripts/character/character_store.gd")
 const WorldStore = preload("res://scripts/world/world_store.gd")
 const SessionStore = preload("res://scripts/character/session_store.gd")
 const Stats = preload("res://scripts/character/character_stats.gd")
+const FloatingText = preload("res://scripts/world/floating_text.gd")
+const BadgeArrowScript = preload("res://scripts/ui/badge_arrow.gd")
 const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 
 const WORLD_ZOOM := 1.0
 const CONTROLS_HEIGHT := 190.0
+## Menu panels cover the lower part of the world; the top part stays visible and
+## the camera shifts so the player is always in it.
+const PANEL_TOP := 0.42
 
 const MENU_BUTTONS := [
 	["inventory", "Items"],
 	["map", "Map"],
 	["quests", "Quests"],
-	["character", "Sheet"],
+	["character", "Status"],
 	["skills", "Skills"],
 	["menu", "•••"],
 ]
@@ -61,6 +66,9 @@ var _panel_actions: VBoxContainer
 var _life_row: Control
 var _level_label: Label
 var _death_screen: ColorRect
+var _xp_bar: ProgressBar
+var _status_button: Button
+var _status_arrow: Control
 var _active_panel := ""
 var _toast_label: Label
 var _toast_token := 0
@@ -118,6 +126,7 @@ func _start_game(record: Dictionary, character: Dictionary) -> void:
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.add_child(_build_world_area())
 	column.add_child(_build_vitals_strip())
+	column.add_child(_build_xp_bar())
 	column.add_child(_build_menu_strip())
 	column.add_child(_build_controls_panel())
 	_build_loading_screen()
@@ -134,6 +143,9 @@ func _teardown_game() -> void:
 	_viewport = null
 	_camera = null
 	_debug_label = null
+	_xp_bar = null
+	_status_button = null
+	_status_arrow = null
 	_panel = null
 	_active_panel = ""
 	_traveling = false
@@ -145,6 +157,9 @@ func _open_menu(in_game: bool) -> void:
 		return
 	if _game_root != null:
 		_game_root.visible = false
+		# The full-screen menu is for leaving or switching the game, so the world
+		# behind it stands still (nothing attacks you while you pick a character).
+		_game_root.process_mode = Node.PROCESS_MODE_DISABLED
 		if _player != null:
 			_player.move_input = Vector2.ZERO
 	_menu = MainMenuScript.new()
@@ -161,6 +176,7 @@ func _close_menu() -> void:
 		_menu = null
 	if _game_root != null:
 		_game_root.visible = true
+		_game_root.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 func _on_host_chosen(record: Dictionary, character: Dictionary) -> void:
@@ -227,7 +243,11 @@ func _build_panel(parent: Control) -> void:
 	_panel = UiTheme.parchment_panel()
 	_panel.visible = false
 	parent.add_child(_panel)
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+	_panel.anchor_top = PANEL_TOP
+	_panel.offset_top = 0.0
+	# Only the parchment background is see-through, not the text on it.
+	_panel.self_modulate = Color(1, 1, 1, 0.9)
 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
@@ -334,6 +354,72 @@ func _make_bar(label_text: String, color: Color, current: int, maximum: int) -> 
 	return row
 
 
+func _build_xp_bar() -> Control:
+	_xp_bar = ProgressBar.new()
+	_xp_bar.custom_minimum_size = Vector2(0, 6)
+	_xp_bar.show_percentage = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.55, 0.82, 1.0)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.07, 0.09, 0.13)
+	_xp_bar.add_theme_stylebox_override("fill", fill)
+	_xp_bar.add_theme_stylebox_override("background", back)
+	_update_xp_bar()
+	return _xp_bar
+
+
+func _update_xp_bar() -> void:
+	if not is_instance_valid(_xp_bar):
+		return
+	if Stats.is_max_level(_character):
+		_xp_bar.max_value = 1
+		_xp_bar.value = 1
+	else:
+		_xp_bar.max_value = Stats.xp_needed(Stats.level(_character))
+		_xp_bar.value = Stats.xp(_character)
+
+
+## Gold border and arrow on the Status button while there are points to spend.
+func _update_status_badge() -> void:
+	if not is_instance_valid(_status_button):
+		return
+	var has_points := Stats.unspent_points(_character) > 0
+	_status_arrow.visible = has_points
+	for style_name in ["normal", "hover", "pressed"]:
+		if has_points:
+			_status_button.add_theme_stylebox_override(
+				style_name, UiTheme.flat(Color(0.22, 0.16, 0.07), Color(1.0, 0.82, 0.25), 3)
+			)
+		else:
+			_status_button.remove_theme_stylebox_override(style_name)
+
+
+## The bar fills, flashes and throws a few sparks; then it shows the new level.
+func _play_level_up_effect() -> void:
+	if not is_instance_valid(_xp_bar):
+		return
+	_xp_bar.value = _xp_bar.max_value
+	_xp_bar.modulate = Color(2.6, 2.6, 2.8)
+	var flash := create_tween()
+	flash.tween_property(_xp_bar, "modulate", Color.WHITE, 0.5)
+	var spark_rng := RandomNumberGenerator.new()
+	spark_rng.randomize()
+	for i in 12:
+		var spark := ColorRect.new()
+		spark.color = Color(0.75, 0.92, 1.0)
+		spark.size = Vector2(4, 4)
+		spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		spark.position = Vector2(_xp_bar.size.x * spark_rng.randf(), 1)
+		_xp_bar.add_child(spark)
+		var tween := spark.create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(spark, "position:y", -spark_rng.randf_range(14.0, 34.0), 0.5)
+		tween.tween_property(spark, "modulate:a", 0.0, 0.5)
+		tween.chain().tween_callback(spark.queue_free)
+	await get_tree().create_timer(0.55).timeout
+	_update_xp_bar()
+
+
 func _build_menu_strip() -> Control:
 	var strip := PanelContainer.new()
 	strip.add_theme_stylebox_override("panel", _panel_style(2))
@@ -353,6 +439,13 @@ func _build_menu_strip() -> Control:
 		else:
 			button.pressed.connect(_toggle_panel.bind(entry[0]))
 		row.add_child(button)
+		if entry[0] == "character":
+			_status_button = button
+			_status_arrow = BadgeArrowScript.new()
+			_status_arrow.visible = false
+			button.add_child(_status_arrow)
+			_status_arrow.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 4)
+	_update_status_badge()
 	return strip
 
 
@@ -446,11 +539,24 @@ func _toggle_panel(panel_id: String) -> void:
 		_panel_title.text = PANELS[panel_id][0]
 		_panel_body.text = PANELS[panel_id][1]
 	_panel.visible = true
+	_shift_camera(true)
 
 
 func _close_panel() -> void:
 	_active_panel = ""
 	_panel.visible = false
+	_shift_camera(false)
+
+
+## Moves the view so the player stays in the visible strip above an open panel.
+func _shift_camera(panel_open: bool) -> void:
+	if _camera == null or _viewport == null:
+		return
+	var shift := 0.0
+	if panel_open:
+		shift = (0.5 - PANEL_TOP * 0.5) * float(_viewport.size.y) / WORLD_ZOOM
+	var tween := create_tween()
+	tween.tween_property(_camera, "offset", Vector2(0, -14.0 + shift), 0.2)
 
 
 func _clear_panel_actions() -> void:
@@ -491,7 +597,7 @@ func _character_text() -> String:
 ## The character sheet: details as text, then the attributes. With unspent
 ## points (earned by levelling up) each attribute gets a "+" button.
 func _show_sheet() -> void:
-	_panel_title.text = "Character sheet"
+	_panel_title.text = "Status"
 	_panel_body.text = _character_text()
 	_clear_panel_actions()
 	var points := Stats.unspent_points(_character)
@@ -523,6 +629,7 @@ func _spend_point(stat: String) -> void:
 	if not Stats.spend_point(_character, stat):
 		return
 	Store.save_character(_character)
+	_update_status_badge()
 	if stat == "constitution":
 		_player.set_health_values(Stats.max_life(_character), _player.health)
 	if stat == "strength":
@@ -685,10 +792,15 @@ func _on_enemy_died(enemy: Node2D) -> void:
 	if levels > 0:
 		# Levelling up raises maximum life and heals fully.
 		_player.set_health_values(Stats.max_life(_character))
-		_toast("Level up! You are level %d" % Stats.level(_character))
+		FloatingText.spawn(
+			_player.get_parent(), _player.global_position + Vector2(0, -56), "LVL +%d" % levels, Color(1.0, 0.85, 0.3), 18
+		)
 		_update_level_label()
+		_update_status_badge()
+		_play_level_up_effect()
 	else:
 		_toast("+%d XP" % reward)
+		_update_xp_bar()
 	Store.save_character(_character)
 
 

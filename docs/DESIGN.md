@@ -49,6 +49,16 @@ Working notes, updated as decisions are made. "Decided" means the designers appr
 
 ## Decided by the designer (open to veto)
 
+- Menu panels (Items, Map, Quests, Status, Skills) do not pause the game, because co-op
+  cannot pause. They cover only the lower part of the world, have a see-through background,
+  and the camera shifts so the player stays visible above them. Movement and attack stay
+  available. The full-screen "..." menu is for leaving or switching the game, so the world
+  stands still behind it while you use it in single player.
+- The equipped weapon is drawn in the character's hand by the game (character sprites carry
+  no weapons), and swings from a pivot a little in front of the character, with a short trail.
+- Level-up feedback: the experience bar flashes and sparks, "LVL +x" rises over the character,
+  and the Status button gets a gold border and arrow while attribute points are unspent.
+
 - Settlements: towns, villages and bandit camps are built directly on the island as real
   buildings with streets and wandering people. Buildings are interaction points: walking to
   a door and pressing Interact opens a menu (shop, tavern, inn, home), not an interior map.

@@ -14,11 +14,11 @@ signal died(enemy: Node2D)
 const FloatingText = preload("res://scripts/world/floating_text.gd")
 const SPRITE_PATH := "res://assets/sprites/slime.png"
 const ACTIVE_RADIUS := 480.0
-const WINDUP_TIME := 0.45
+const WINDUP_TIME := 0.6
 const JUMP_TIME := 0.35
-const JUMP_SPEED := 170.0
-const RECOVER_TIME := 0.7
-const WANDER_SPEED := 55.0
+const JUMP_SPEED := 140.0
+const RECOVER_TIME := 0.95
+const WANDER_SPEED := 45.0
 
 var max_health := 6
 var health := 6
@@ -139,7 +139,7 @@ func _physics_process(delta: float) -> void:
 		"hurt":
 			_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
 			velocity = _knockback
-			if _state_time >= 0.2:
+			if _state_time >= 0.25:
 				_set_state("windup" if target_distance < detect_radius * 1.4 else "idle")
 	move_and_slide()
 	_animate()
@@ -168,7 +168,7 @@ func _animate() -> void:
 	_sprite.modulate = Color(1.6, 1.6, 1.6) if _state == "hurt" and _state_time < 0.1 else Color.WHITE
 
 
-func take_damage(amount: int, from_direction: Vector2) -> void:
+func take_damage(amount: int, from_direction: Vector2, knockback_strength: float = 140.0) -> void:
 	if _state == "dead":
 		return
 	health -= amount
@@ -177,7 +177,7 @@ func take_damage(amount: int, from_direction: Vector2) -> void:
 	if health <= 0:
 		_die()
 		return
-	_knockback = from_direction * 140.0
+	_knockback = from_direction * knockback_strength
 	_active = true
 	_set_state("hurt")
 

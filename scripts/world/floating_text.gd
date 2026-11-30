@@ -2,13 +2,13 @@ extends RefCounted
 ## Short-lived numbers that float up from a hit ("-3").
 
 
-static func spawn(parent: Node, world_position: Vector2, text: String, color: Color) -> void:
+static func spawn(parent: Node, world_position: Vector2, text: String, color: Color, font_size: int = 13) -> void:
 	if parent == null or not parent is Node2D:
 		return
 	var label := Label.new()
 	label.text = text
 	label.z_index = 100
-	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	label.add_theme_constant_override("outline_size", 4)

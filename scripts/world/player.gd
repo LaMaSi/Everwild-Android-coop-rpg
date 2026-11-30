@@ -27,6 +27,8 @@ var attack_damage := 3
 var _sprite: Sprite2D
 var _weapon_node: Node2D
 var _weapon_sprite: Sprite2D
+var _held_sprite: Sprite2D
+var _trail_timer := 0.0
 var _anim_time := 0.0
 var _was_moving := false
 var _attack_cooldown := 0.0
@@ -59,6 +61,13 @@ func setup(sprite_id: String) -> void:
 	_weapon_node.add_child(_weapon_sprite)
 	add_child(_weapon_node)
 
+	# The equipped weapon as it is carried in the hand when not swinging.
+	_held_sprite = Sprite2D.new()
+	_held_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_held_sprite.offset = Vector2(0, -16)
+	_held_sprite.scale = Vector2(0.6, 0.6)
+	add_child(_held_sprite)
+
 	var shape := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
 	rect.size = Vector2(14, 8)
@@ -74,6 +83,7 @@ func set_weapon(new_weapon: Dictionary, damage: int) -> void:
 	var path := WEAPON_DIR + str(new_weapon.get("sprite", "short_sword")) + ".png"
 	if _weapon_sprite != null and ResourceLoader.exists(path):
 		_weapon_sprite.texture = load(path)
+		_held_sprite.texture = _weapon_sprite.texture
 
 
 func set_health_values(maximum: int, current: int = -1) -> void:
@@ -116,8 +126,11 @@ func attack() -> void:
 	_swinging = swing_time
 	var arc := deg_to_rad(float(weapon.get("arc_degrees", 110.0)))
 	var angle := facing.angle()
+	# The swing pivots a little in front of the character, not on their body.
+	_weapon_node.position = Vector2(0, -10) + facing * float(weapon.get("pivot_offset", 10.0))
 	_weapon_node.rotation = angle - arc * 0.5 + PI * 0.5
 	_weapon_node.visible = true
+	_trail_timer = 0.0
 	var tween := create_tween()
 	tween.tween_property(_weapon_node, "rotation", angle + arc * 0.5 + PI * 0.5, swing_time)
 	tween.tween_callback(func(): _weapon_node.visible = false)
@@ -129,13 +142,13 @@ func _apply_hits(angle: float, arc: float) -> void:
 	if is_dead:
 		return
 	var reach := float(weapon.get("reach", 34.0))
-	var origin := global_position + Vector2(0, -10)
+	var origin := _weapon_node.global_position
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		var to_enemy: Vector2 = enemy.global_position + Vector2(0, -8) - origin
 		if to_enemy.length() > reach + 10.0:
 			continue
 		if absf(angle_difference(angle, to_enemy.angle())) <= arc * 0.5 + 0.2:
-			enemy.take_damage(attack_damage, to_enemy.normalized())
+			enemy.take_damage(attack_damage, to_enemy.normalized(), float(weapon.get("knockback", 140.0)))
 
 
 func _physics_process(delta: float) -> void:
@@ -190,6 +203,20 @@ func _process(delta: float) -> void:
 		tint.a = 0.45
 	_sprite.modulate = tint
 
+	# The weapon in the hand, on the side the character faces.
+	var side := -1.0 if _sprite.flip_h else 1.0
+	_held_sprite.visible = _swinging <= 0.0 and not is_dead and _held_sprite.texture != null
+	_held_sprite.position = Vector2(side * 9.0 + offset.x, -7.0 + (offset.y - BASE_OFFSET_Y))
+	_held_sprite.rotation = side * 0.3
+	_held_sprite.modulate = Color(tint.r, tint.g, tint.b, tint.a)
+
+	# A short trail behind the blade during a swing.
+	if _swinging > 0.0:
+		_trail_timer -= delta
+		if _trail_timer <= 0.0:
+			_trail_timer = 0.02
+			_spawn_trail()
+
 
 func _keyboard_direction() -> Vector2:
 	# Convenience for testing on a computer.
@@ -205,3 +232,19 @@ func _keyboard_direction() -> Vector2:
 	if Input.is_physical_key_pressed(KEY_SPACE):
 		attack()
 	return v
+
+
+## One fading copy of the blade at its current angle; a few in a row make a trail.
+func _spawn_trail() -> void:
+	var ghost := Sprite2D.new()
+	ghost.texture = _weapon_sprite.texture
+	ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ghost.offset = _weapon_sprite.offset
+	ghost.position = _weapon_node.position
+	ghost.rotation = _weapon_node.rotation
+	ghost.modulate = Color(0.85, 0.92, 1.0, 0.5)
+	ghost.z_index = 4
+	add_child(ghost)
+	var tween := ghost.create_tween()
+	tween.tween_property(ghost, "modulate:a", 0.0, 0.17)
+	tween.tween_callback(ghost.queue_free)
