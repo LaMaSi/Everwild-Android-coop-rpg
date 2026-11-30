@@ -71,7 +71,7 @@ func _ready() -> void:
 	# The co-op pieces that can be checked without a second phone.
 	var decoded: Dictionary = DiscoveryScript.decode(DiscoveryScript.encode("Smoke World", "Smoke", 1, 24567))
 	var net_ok: bool = str(decoded.get("world", "")) == "Smoke World" and int(decoded.get("port", 0)) == 24567
-	net_ok = net_ok and DiscoveryScript.decode("not json".to_utf8_buffer()).is_empty()
+	net_ok = net_ok and DiscoveryScript.decode("{\"g\":\"other\"}".to_utf8_buffer()).is_empty()
 	var coop = CoopScript.new()
 	coop.name = "Coop"
 	add_child(coop)
