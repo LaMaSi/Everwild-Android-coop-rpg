@@ -81,3 +81,9 @@ mechanics (6) need the combat, items and dungeon to exist before they can be des
 - Experience and coins from a kill go to both players. Trees, plants and the merchant of a guest are local only: they do not change the host's world yet.
 - A bridge used by the host offers the guest to follow ("Follow" / "Not now" + a Follow button). A guest using a bridge asks the host.
 - Both phones must run the same build (the host refuses otherwise).
+
+## v0.24 changes to co-op (unverified)
+- Rule: two players only, always on the same island. A trip is proposed by one player and must be accepted by the other; "Not now" cancels it for both.
+- Trees chopped and plants picked by either player now happen on both phones (the host keeps the saved state).
+- The other player's weapon is shown in their hand and their swing is animated (no damage; the real hit happens on their phone).
+- The guest's phone remembers the last host's code.

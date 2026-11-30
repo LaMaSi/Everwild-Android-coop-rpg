@@ -42,6 +42,20 @@ static func local_address() -> String:
 	return ""
 
 
+## The address of the world joined last time, so it need not be typed again.
+static func last_host() -> String:
+	var config := ConfigFile.new()
+	if config.load("user://lan.cfg") != OK:
+		return ""
+	return str(config.get_value("lan", "last_ip", ""))
+
+
+static func remember_host(ip: String) -> void:
+	var config := ConfigFile.new()
+	config.set_value("lan", "last_ip", ip)
+	config.save("user://lan.cfg")
+
+
 ## Starts listening. Does nothing on a machine without a screen (the cloud tests).
 func start() -> bool:
 	if DisplayServer.get_name() == "headless":

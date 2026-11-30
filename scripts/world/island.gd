@@ -11,6 +11,8 @@ signal enemy_died(enemy: Node2D)
 ## Something about the island changed (an enemy died, a tree fell, a plant was
 ## picked, the map was uncovered): the world should be saved soon.
 signal state_changed
+## A tree or plant changed because of something done here (not a copy of what the other phone did).
+signal object_changed(kind: String, uid: int)
 
 const BiomesScript = preload("res://scripts/world/biomes.gd")
 const PropScript = preload("res://scripts/world/prop.gd")
@@ -60,6 +62,7 @@ var merchant_tile := Vector2i(-1, -1)
 var merchant_is_new := false
 ## A guest in somebody else's world: enemies come from the host, nothing is rolled here.
 var client_mode := false
+var _applying_remote := false
 
 var _grid := PackedByteArray()
 var _rng := RandomNumberGenerator.new()
@@ -514,8 +517,27 @@ func _scatter_props() -> void:
 
 
 func _on_prop_felled(uid: int) -> void:
-	_state_dict("chopped")[str(uid)] = world_now
-	state_changed.emit()
+	if not client_mode:
+		_state_dict("chopped")[str(uid)] = world_now
+		state_changed.emit()
+	if not _applying_remote:
+		object_changed.emit("tree", uid)
+
+
+## Does here what the other player did on their phone (a chopped tree, a picked plant).
+func apply_remote_object(kind: String, uid: int) -> void:
+	_applying_remote = true
+	if kind == "tree":
+		for node in get_tree().get_nodes_in_group("destructibles"):
+			if int(node.uid) == uid:
+				node.take_damage(9999, Vector2.RIGHT)
+				break
+	elif kind == "plant":
+		for node in get_tree().get_nodes_in_group("plants"):
+			if int(node.uid) == uid:
+				node.harvest()
+				break
+	_applying_remote = false
 
 
 ## Fallen logs here and there.
@@ -588,8 +610,11 @@ func _place_plants() -> void:
 
 
 func _on_plant_harvested(plant: Node2D) -> void:
-	_state_dict("harvested")[str(plant.uid)] = world_now
-	state_changed.emit()
+	if not client_mode:
+		_state_dict("harvested")[str(plant.uid)] = world_now
+		state_changed.emit()
+	if not _applying_remote:
+		object_changed.emit("plant", int(plant.uid))
 
 
 ## Scatters slimes over the island, well away from the start, the exits and the

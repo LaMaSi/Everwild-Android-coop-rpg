@@ -325,6 +325,7 @@ func _show_join_list(character: Dictionary) -> void:
 	_code_edit = LineEdit.new()
 	_code_edit.placeholder_text = "for example 192.168.0.12"
 	_code_edit.custom_minimum_size = Vector2(0, 52)
+	_code_edit.text = DiscoveryScript.last_host()
 	_content.add_child(_code_edit)
 	_button("Connect with code", _join_with_code, true)
 	_button("Back", _show_characters)

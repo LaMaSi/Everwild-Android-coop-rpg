@@ -9,6 +9,8 @@ signal health_changed(current: int, maximum: int)
 signal mana_changed(current: float, maximum: int)
 signal died
 signal hit_landed(enemy: Node2D)
+## The weapon was swung (so the other player's phone can show it).
+signal swung
 
 const FloatingText = preload("res://scripts/world/floating_text.gd")
 const SpellBoltScript = preload("res://scripts/world/spell_bolt.gd")
@@ -231,6 +233,7 @@ func attack() -> void:
 	var swing_time := float(weapon.get("swing_time", 0.18))
 	_attack_cooldown = float(weapon.get("cooldown", 0.45))
 	_attack_cooldown_total = _attack_cooldown
+	swung.emit()
 	_swinging = swing_time
 	var arc := deg_to_rad(float(weapon.get("arc_degrees", 110.0)))
 	var angle := facing.angle()

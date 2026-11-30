@@ -24,6 +24,10 @@ signal travel_go(info: Dictionary)
 ## The host is asked by a guest to travel.
 signal travel_requested(option: Dictionary, guest_name: String, peer: int)
 signal travel_refused
+## The host proposed a trip and the guest answered (true = go together).
+signal travel_answered(accepted: bool, option: Dictionary)
+## The host took the proposal back.
+signal offer_cancelled
 signal damage_received(amount: int, direction: Vector2)
 signal kill_reward(xp: int, gold: int)
 
@@ -62,6 +66,8 @@ var _joined := false
 var _last_option: Dictionary = {}
 var _host_traveling := false
 var _auto_follow: Array = []
+var _proposal: Dictionary = {}
+var _proposal_time := 0.0
 
 
 func _ready() -> void:
@@ -212,6 +218,13 @@ func _process(delta: float) -> void:
 			var packet := LanDiscovery.encode(world_name, host_name, _peers.size(), PORT)
 			for announcer in _announcers:
 				(announcer as PacketPeerUDP).put_packet(packet)
+		if not _proposal.is_empty():
+			_proposal_time -= delta
+			if _proposal_time <= 0.0:
+				var expired := _proposal
+				_proposal = {}
+				cancel_proposal_message()
+				travel_answered.emit(false, expired)
 		_snapshot_timer -= delta
 		if _snapshot_timer <= 0.0 and island != null and local_player != null:
 			_snapshot_timer = SNAPSHOT_INTERVAL
@@ -227,11 +240,11 @@ func _process(delta: float) -> void:
 		if _state_timer <= 0.0 and _joined and island != null and local_player != null:
 			_state_timer = STATE_INTERVAL
 			var moving: bool = local_player.velocity.length() > 5.0
-			rpc_id(1, "srv_state", island_id, local_player.position, moving, local_player.is_dead)
+			rpc_id(1, "srv_state", island_id, local_player.position, moving, local_player.is_dead, local_player.facing)
 
 
 func _send_snapshot() -> void:
-	var players: Array = [[1, local_player.position.x, local_player.position.y, local_player.velocity.length() > 5.0, local_player.is_dead]]
+	var players: Array = [[1, local_player.position.x, local_player.position.y, local_player.velocity.length() > 5.0, local_player.is_dead, local_player.facing.x, local_player.facing.y]]
 	var enemies: Array = []
 	for node in get_tree().get_nodes_in_group("enemies"):
 		if not node.has_method("net_state"):
@@ -351,7 +364,7 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func srv_state(guest_island: int, pos: Vector2, moving: bool, dead: bool) -> void:
+func srv_state(guest_island: int, pos: Vector2, moving: bool, dead: bool, face: Vector2) -> void:
 	if role != "host":
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -359,7 +372,7 @@ func srv_state(guest_island: int, pos: Vector2, moving: bool, dead: bool) -> voi
 		return
 	var node: Node = _peers[id]["node"]
 	if is_instance_valid(node):
-		node.apply_state(pos, moving, dead)
+		node.apply_state(pos, moving, dead, face)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
@@ -376,7 +389,7 @@ func cl_snapshot(players: Array, enemies: Array) -> void:
 			island.add_entity(created)
 			_remote_players[id] = created
 			other = created
-		other.apply_state(Vector2(float(entry[1]), float(entry[2])), bool(entry[3]), bool(entry[4]))
+		other.apply_state(Vector2(float(entry[1]), float(entry[2])), bool(entry[3]), bool(entry[4]), Vector2(float(entry[5]), float(entry[6])))
 	var seen := {}
 	for entry in enemies:
 		var uid := int(entry[0])
@@ -443,19 +456,39 @@ func cl_kill(xp: int, gold: int) -> void:
 # --- Travelling between islands ------------------------------------------------
 
 
-## The host is about to travel. Guests listed in `auto_peers` asked for it and
-## follow without being asked; the others are offered to follow.
-func offer_travel(option: Dictionary, auto_peers: Array) -> void:
+## The host asks the guest whether to travel together. Nothing happens until the
+## guest answers (see `travel_answered`); a "no" cancels the trip for both.
+func propose_travel(option: Dictionary) -> void:
+	if role != "host" or _peers.is_empty():
+		return
+	_proposal = option
+	_proposal_time = 20.0
+	for id in _peers.keys():
+		rpc_id(int(id), "cl_travel_offer", option, host_name)
+
+
+func cancel_proposal() -> void:
+	if _proposal.is_empty():
+		return
+	_proposal = {}
+	cancel_proposal_message()
+
+
+func cancel_proposal_message() -> void:
+	for id in _peers.keys():
+		rpc_id(int(id), "cl_offer_cancelled")
+
+
+## The host is travelling and the guest comes along (both agreed).
+func begin_travel(option: Dictionary) -> void:
 	if role != "host":
 		return
 	_last_option = option
 	_host_traveling = true
 	for id in _peers.keys():
 		_peers[id]["here"] = false
-		if auto_peers.has(id):
+		if not _auto_follow.has(id):
 			_auto_follow.append(id)
-		else:
-			rpc_id(int(id), "cl_travel_offer", option, host_name)
 
 
 func _send_travel_go(id: int) -> void:
@@ -487,24 +520,25 @@ func cl_travel_refused() -> void:
 		travel_refused.emit()
 
 
-## A guest answers an offer (or presses "Follow" later).
-func follow_host() -> void:
+## The guest answers the host's proposal.
+func answer_offer(accept: bool) -> void:
 	if role == "client" and _joined:
-		rpc_id(1, "srv_follow")
+		rpc_id(1, "srv_answer", accept)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func srv_follow() -> void:
-	if role != "host":
+func srv_answer(accept: bool) -> void:
+	if role != "host" or _proposal.is_empty():
 		return
-	var id := multiplayer.get_remote_sender_id()
-	if not _peers.has(id):
-		return
-	if _host_traveling:
-		if not _auto_follow.has(id):
-			_auto_follow.append(id)
-	else:
-		_send_travel_go(id)
+	var option := _proposal
+	_proposal = {}
+	travel_answered.emit(accept, option)
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_offer_cancelled() -> void:
+	if role == "client":
+		offer_cancelled.emit()
 
 
 ## A guest asks the host to travel to another island.
@@ -525,3 +559,55 @@ func srv_travel_request(option: Dictionary) -> void:
 func refuse_request(peer: int) -> void:
 	if role == "host" and _peers.has(peer):
 		rpc_id(peer, "cl_travel_refused")
+
+
+# --- Trees, plants and the other player's swing ---------------------------------
+
+
+## A tree was chopped or a plant picked here: tell the other phone.
+func send_object(kind: String, uid: int) -> void:
+	if role == "host":
+		for id in _peers.keys():
+			if _peers[id]["here"]:
+				rpc_id(int(id), "cl_object", kind, uid)
+	elif role == "client" and _joined:
+		rpc_id(1, "srv_object", kind, uid)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_object(kind: String, uid: int) -> void:
+	if role == "host" and island != null:
+		island.apply_remote_object(kind, uid)
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_object(kind: String, uid: int) -> void:
+	if role == "client" and island != null:
+		island.apply_remote_object(kind, uid)
+
+
+func send_swing(weapon_id: String, facing: Vector2) -> void:
+	if role == "host":
+		for id in _peers.keys():
+			if _peers[id]["here"]:
+				rpc_id(int(id), "cl_swing", weapon_id, facing)
+	elif role == "client" and _joined:
+		rpc_id(1, "srv_swing", weapon_id, facing)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func srv_swing(weapon_id: String, facing: Vector2) -> void:
+	if role != "host":
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if _peers.has(id) and is_instance_valid(_peers[id]["node"]):
+		_peers[id]["node"].play_swing(weapon_id, facing)
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_swing(weapon_id: String, facing: Vector2) -> void:
+	if role != "client":
+		return
+	var other: Node = _remote_players.get(1)
+	if other != null and is_instance_valid(other):
+		other.play_swing(weapon_id, facing)

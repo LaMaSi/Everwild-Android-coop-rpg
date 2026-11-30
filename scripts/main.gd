@@ -119,7 +119,8 @@ var _net_info: Dictionary = {}
 var _net_state: Dictionary = {}
 var _join_character: Dictionary = {}
 var _connect_overlay: Control
-var _follow_button: Button
+var _join_ip := ""
+var _waiting_for_guest := false
 
 
 func _ready() -> void:
@@ -138,7 +139,9 @@ func _ready() -> void:
 	_coop.join_failed.connect(_on_coop_join_failed)
 	_coop.connection_lost.connect(_on_coop_connection_lost)
 	_coop.peer_joined.connect(func(guest_name: String) -> void: _toast("%s joined your world!" % guest_name))
-	_coop.peer_left.connect(func(guest_name: String) -> void: _toast("%s left." % guest_name))
+	_coop.peer_left.connect(_on_coop_peer_left)
+	_coop.travel_answered.connect(_on_coop_travel_answered)
+	_coop.offer_cancelled.connect(_on_coop_offer_cancelled)
 	_coop.damage_received.connect(
 		func(amount: int, direction: Vector2) -> void:
 			if _player != null:
@@ -148,7 +151,7 @@ func _ready() -> void:
 	_coop.travel_offered.connect(_on_coop_travel_offered)
 	_coop.travel_go.connect(_on_coop_travel_go)
 	_coop.travel_requested.connect(_on_coop_travel_requested)
-	_coop.travel_refused.connect(func() -> void: _toast("%s is staying here for now." % _coop.host_name))
+	_coop.travel_refused.connect(func() -> void: _toast("%s would rather stay. Trip cancelled." % _coop.host_name))
 
 	var last := SessionStore.load_last()
 	var record := WorldStore.load_world(str(last.get("world_id", "")))
@@ -245,7 +248,7 @@ func _teardown_game() -> void:
 	_gold_label = null
 	_choosing = false
 	_choice_overlay = null
-	_follow_button = null
+	_waiting_for_guest = false
 	_action_buttons.clear()
 	Engine.time_scale = 1.0
 	_shop_open = false
@@ -351,6 +354,7 @@ func _build_world_area() -> Control:
 	_player.health_changed.connect(_on_health_changed)
 	_player.died.connect(_on_player_died)
 	_player.hit_landed.connect(_on_hit_landed)
+	_player.swung.connect(func() -> void: _coop.send_swing(Stats.equipped_weapon_id(_character), _player.facing))
 
 	_camera = Camera2D.new()
 	_camera.zoom = Vector2(WORLD_ZOOM, WORLD_ZOOM)
@@ -1104,6 +1108,7 @@ func _enter_island(island_id: int, exit_id: int) -> void:
 	_island.exit_entered.connect(_on_exit_entered)
 	_island.enemy_died.connect(_on_enemy_died)
 	_island.state_changed.connect(_on_island_state_changed)
+	_island.object_changed.connect(_coop.send_object)
 	_island.add_entity(_player)
 	_player.position = _island.spawn_for_exit(exit_id)
 	_player.velocity = Vector2.ZERO
@@ -1247,7 +1252,22 @@ func _choose_destination(option: Dictionary) -> void:
 		_toast("Asked %s to travel to %s..." % [str(_coop.host_name), str(option["to_name"])])
 		return
 	if _coop.has_peers():
-		_coop.offer_travel(option, [])
+		# Both players always travel together: the guest must agree first.
+		_coop.propose_travel(option)
+		_waiting_for_guest = true
+		var column := _open_overlay("Travel?", false)
+		column.add_child(UiTheme.ink_label("Asking %s to come along to %s..." % [_coop_guest_name(), str(option["to_name"])], 15))
+		var cancel := Button.new()
+		cancel.text = "Cancel"
+		cancel.custom_minimum_size = Vector2(0, 44)
+		cancel.pressed.connect(
+			func() -> void:
+				_waiting_for_guest = false
+				_coop.cancel_proposal()
+				_close_destinations()
+		)
+		column.add_child(cancel)
+		return
 	_travel(option)
 
 
@@ -1814,6 +1834,7 @@ func _coop_hint() -> String:
 
 func _on_join_chosen(character: Dictionary, ip: String) -> void:
 	_join_character = character
+	_join_ip = ip
 	_close_menu()
 	_show_connecting("Connecting...")
 	_coop.join(ip, character)
@@ -1844,6 +1865,7 @@ func _hide_connecting() -> void:
 
 func _on_coop_joined(info: Dictionary) -> void:
 	_hide_connecting()
+	DiscoveryScript.remember_host(_join_ip)
 	_net_info = info
 	var record := {"id": "net", "name": str(info.get("world_name", "World")), "seed": int(info.get("seed", 1)), "state": {}}
 	_start_game(record, _join_character, true)
@@ -1868,65 +1890,72 @@ func _on_coop_connection_lost() -> void:
 		_menu.show_message("The connection to the host was lost.")
 
 
-## The host is travelling: a guest may follow or stay for now.
+func _coop_guest_name() -> String:
+	return "your friend"
+
+
+func _on_coop_peer_left(guest_name: String) -> void:
+	_toast("%s left." % guest_name)
+	if _waiting_for_guest:
+		_waiting_for_guest = false
+		_close_destinations()
+
+
+## The host proposes a trip. Both players always travel together, so a "no" cancels it.
 func _on_coop_travel_offered(option: Dictionary, host_name: String) -> void:
 	if _player == null:
 		return
 	var column := _open_overlay("Travel?", false)
-	column.add_child(UiTheme.ink_label("%s is going to %s." % [host_name, str(option["to_name"])], 15))
-	var follow := Button.new()
-	follow.text = "Follow"
-	follow.custom_minimum_size = Vector2(0, 48)
-	follow.pressed.connect(
+	column.add_child(UiTheme.ink_label("%s wants to go to %s." % [host_name, str(option["to_name"])], 15))
+	var go := Button.new()
+	go.text = "Go together"
+	go.custom_minimum_size = Vector2(0, 48)
+	go.pressed.connect(
 		func() -> void:
 			_close_destinations()
-			_coop.follow_host()
+			_coop.answer_offer(true)
 	)
-	column.add_child(follow)
-	var later := Button.new()
-	later.text = "Not now"
-	later.custom_minimum_size = Vector2(0, 44)
-	later.pressed.connect(
+	column.add_child(go)
+	var no := Button.new()
+	no.text = "Not now"
+	no.custom_minimum_size = Vector2(0, 44)
+	no.pressed.connect(
 		func() -> void:
 			_close_destinations()
-			_show_follow_button("Follow %s to %s" % [host_name, str(option["to_name"])])
+			_coop.answer_offer(false)
+			_toast("Trip cancelled.")
 	)
-	column.add_child(later)
+	column.add_child(no)
 
 
-func _show_follow_button(text: String) -> void:
-	_hide_follow_button()
-	if _world_area == null:
+func _on_coop_offer_cancelled() -> void:
+	_close_destinations()
+	_toast("%s changed their mind." % str(_coop.host_name))
+
+
+## Host side: the guest answered the proposal.
+func _on_coop_travel_answered(accepted: bool, option: Dictionary) -> void:
+	if not _waiting_for_guest:
 		return
-	_follow_button = Button.new()
-	_follow_button.text = text
-	_follow_button.custom_minimum_size = Vector2(0, 44)
-	_follow_button.pressed.connect(
-		func() -> void:
-			_hide_follow_button()
-			_coop.follow_host()
-	)
-	_world_area.add_child(_follow_button)
-	_follow_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE, 12)
-
-
-func _hide_follow_button() -> void:
-	if _follow_button != null:
-		_follow_button.queue_free()
-		_follow_button = null
+	_waiting_for_guest = false
+	_close_destinations()
+	if accepted:
+		_coop.begin_travel(option)
+		_travel(option)
+	else:
+		_toast("Your friend would rather stay. Trip cancelled.")
 
 
 func _on_coop_travel_go(info: Dictionary) -> void:
 	if _traveling or _player == null:
 		return
-	_hide_follow_button()
 	_close_destinations()
 	_travel({"to_island": int(info["island_id"]), "to_exit": int(info["exit_id"]), "net_state": info.get("state", {})})
 
 
 ## A guest asks the host to travel.
 func _on_coop_travel_requested(option: Dictionary, guest_name: String, peer: int) -> void:
-	if _player == null or _traveling or _client_mode:
+	if _player == null or _traveling or _client_mode or _waiting_for_guest:
 		_coop.refuse_request(peer)
 		return
 	var column := _open_overlay("Travel?", false)
@@ -1937,7 +1966,7 @@ func _on_coop_travel_requested(option: Dictionary, guest_name: String, peer: int
 	go.pressed.connect(
 		func() -> void:
 			_close_destinations()
-			_coop.offer_travel(option, [peer])
+			_coop.begin_travel(option)
 			_travel(option)
 	)
 	column.add_child(go)
