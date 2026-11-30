@@ -31,4 +31,4 @@ func _ready() -> void:
 	shape.shape = rect
 	shape.position = Vector2(0, -4)
 	add_child(shape)
-	add_child(UiTheme.world_label(display_name, -50))
+	add_child(UiTheme.world_label(display_name, -50, 90.0, 5))

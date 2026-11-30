@@ -1243,7 +1243,7 @@ func _on_exit_entered(info: Dictionary) -> void:
 	_show_destinations(info)
 
 
-## A bridge offers every island within reach; the player picks where to go.
+## A dock offers every island within reach; the player picks where to go.
 func _show_destinations(info: Dictionary) -> void:
 	var column := _open_overlay("Where to?", not (_coop.has_peers() or _client_mode))
 	for option in info.get("options", []):
@@ -1928,7 +1928,7 @@ func _map_text() -> String:
 		var reach: PackedStringArray = []
 		for option in island["exits"][0]["options"]:
 			reach.append(str(option["to_name"]))
-		lines.append("    bridges to: %s" % ", ".join(reach))
+		lines.append("    docks to: %s" % ", ".join(reach))
 	lines.append("")
 	lines.append("(Prototype map: a list for now.)")
 	return "\n".join(lines)

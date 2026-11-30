@@ -44,4 +44,4 @@ func _ready() -> void:
 	_add_block(Vector2(24, 10), 22.0, 0.0)
 	_add_block(Vector2(14, 8), 4.0, 12.0)
 
-	add_child(UiTheme.world_label(display_name, -54))
+	add_child(UiTheme.world_label(display_name, -54, 130.0))

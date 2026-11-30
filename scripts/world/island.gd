@@ -449,8 +449,24 @@ func _place_exits() -> void:
 		var gate = GateScript.new()
 		gate.info = info
 		gate.position = tile_center(chosen)
+		gate.facing = _water_facing(chosen, center)
 		gate.entered.connect(_on_gate_entered)
 		_entities.add_child(gate)
+
+
+## Which way a pier at this shore tile should reach: toward open water, preferring
+## the direction away from the middle of the island.
+func _water_facing(tile: Vector2i, center: Vector2) -> String:
+	var outward := Vector2(tile) - center
+	var options: Array = [["e", Vector2(1, 0)], ["w", Vector2(-1, 0)], ["s", Vector2(0, 1)], ["n", Vector2(0, -1)]]
+	options.sort_custom(func(a: Array, b: Array) -> bool: return outward.dot(a[1]) > outward.dot(b[1]))
+	for option in options:
+		var step: Vector2 = option[1]
+		var first := tile + Vector2i(step)
+		var second := tile + Vector2i(step * 2.0)
+		if _kind(first.x, first.y) == WATER and _kind(second.x, second.y) == WATER:
+			return str(option[0])
+	return str(options[0][0])
 
 
 func _on_gate_entered(info: Dictionary) -> void:
@@ -913,7 +929,7 @@ func map_markers() -> Array:
 	for exit_info in spec["exits"]:
 		var tile: Vector2i = gate_tile(int(exit_info["id"]))
 		if tile.x >= 0:
-			markers.append({"kind": "exit", "tile": tile, "label": "Bridge", "seen": is_seen(tile)})
+			markers.append({"kind": "exit", "tile": tile, "label": "Dock", "seen": is_seen(tile)})
 	for node in get_tree().get_nodes_in_group("locations"):
 		var location_tile := Vector2i(int(node.position.x / TILE), int(node.position.y / TILE))
 		markers.append({"kind": str(node.kind), "tile": location_tile, "label": str(node.display_name), "seen": is_seen(location_tile)})

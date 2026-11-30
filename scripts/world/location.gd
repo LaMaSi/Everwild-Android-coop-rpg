@@ -44,7 +44,7 @@ func _ready() -> void:
 	var size := Vector2(36, 24)
 	if kind == "village":
 		# The houses are enterable buildings (added by the island); only the name is here.
-		add_child(UiTheme.world_label(display_name, label_y))
+		add_child(UiTheme.world_label(display_name, label_y, 240.0))
 		return
 	match kind:
 		"town":
@@ -65,4 +65,4 @@ func _ready() -> void:
 	shape.position = Vector2(0, -size.y * 0.5)
 	add_child(shape)
 
-	add_child(UiTheme.world_label(display_name, -64))
+	add_child(UiTheme.world_label(display_name, -64, 200.0))

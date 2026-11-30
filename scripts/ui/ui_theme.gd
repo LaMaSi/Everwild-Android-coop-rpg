@@ -1,4 +1,6 @@
 extends RefCounted
+
+const WorldLabelScript = preload("res://scripts/ui/world_label.gd")
 ## Shared look of the game's interface: dark leather, gold trim, parchment panels.
 
 const GOLD := Color(0.78, 0.62, 0.30)
@@ -77,8 +79,10 @@ static func body_font() -> Font:
 ## A name shown in the world (islands, places, the merchant): bold pixel font on
 ## a dark plate, so it reads against grass, sand and snow alike. `y` is the
 ## top of the plate relative to the object; it is centred on the object.
-static func world_label(text: String, y: float) -> Label:
-	var label := Label.new()
+static func world_label(text: String, y: float, radius: float = 0.0, z: int = 50) -> Label:
+	var label: Label = WorldLabelScript.new() if radius > 0.0 else Label.new()
+	if radius > 0.0:
+		label.radius = radius
 	label.text = text
 	var font := title_font()
 	label.add_theme_font_override("font", font)
@@ -99,7 +103,7 @@ static func world_label(text: String, y: float) -> Label:
 	label.size = Vector2(width, 20)
 	label.position = Vector2(-width * 0.5, y)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.z_index = 50
+	label.z_index = z
 	return label
 
 

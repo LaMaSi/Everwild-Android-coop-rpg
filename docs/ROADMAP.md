@@ -68,7 +68,7 @@ mechanics (6) need the combat, items and dungeon to exist before they can be des
 - Stumps stay after reload; players continue where they were (also when switching character in a world).
 
 ## v0.21 changes (unverified until CI + playtest)
-- Bridges offer a choice of nearby islands (sea chart positions + range in world_gen.gd); you arrive at the bridge facing where you came from.
+- Docks offer a choice of nearby islands (sea chart positions + range in world_gen.gd); you arrive at the bridge facing where you came from.
 - Frost slime (light blue, stronger, +2 coins) on snow islands.
 - Cooldown wedge on the action buttons; screen shake, hit-stop and a pop of specks when slimes die.
 - HUD keeps clear of notches/rounded corners (display safe area).
@@ -105,3 +105,7 @@ mechanics (6) need the combat, items and dungeon to exist before they can be des
 - Villages (Greenhaven, Frostmere, Longmeadow, Dunehaven) are a row of buildings: house (the task giver lives there), shop (Village store: bread, draughts, tonics) and inn (a hearty meal restores everything for 8 coins).
 - Buildings are drawn from rectangles (no new art files): floor, walls, furniture, roof by biome. Roof fades when you are inside; the front wall gets lower.
 - People: role "tasks", "shop" or "inn" (data in data/npcs.json "keepers" and data/shops.json).
+
+## v0.28: docks and tidier names (unverified)
+- Exits are docks now: a wooden pier reaching into the water with posts and a rowing boat (four pictures, the pier points toward open water). Labels say "Dock".
+- Names in the world fade in when you are close (people 90 units, docks 150, places 240) so they no longer pile up. Names of people inside buildings sit under the roof.
