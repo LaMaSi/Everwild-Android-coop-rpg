@@ -13,6 +13,7 @@ signal died(enemy: Node2D)
 
 const FloatingText = preload("res://scripts/world/floating_text.gd")
 const SPRITE_PATH := "res://assets/sprites/slime.png"
+const FROST_SPRITE_PATH := "res://assets/sprites/slime_frost.png"
 const ACTIVE_RADIUS := 480.0
 const WINDUP_TIME := 0.6
 const JUMP_TIME := 0.35
@@ -30,6 +31,9 @@ var max_health := 6
 var health := 6
 var contact_damage := 2
 var xp_reward := 7
+## "green" (everywhere) or "frost" (snow islands: a little stronger).
+var variant := "green"
+var gold_bonus := 0
 var detect_radius := 150.0
 
 var _state := "idle"
@@ -60,8 +64,14 @@ func _ready() -> void:
 	_idle_delay = _rng.randf_range(1.0, 3.0)
 	_check_counter = _rng.randi_range(0, 19)
 
+	if variant == "frost":
+		max_health = 9
+		health = 9
+		contact_damage = 3
+		xp_reward = 11
+		gold_bonus = 2
 	_sprite = Sprite2D.new()
-	_sprite.texture = load(SPRITE_PATH)
+	_sprite.texture = load(FROST_SPRITE_PATH if variant == "frost" else SPRITE_PATH)
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sprite.offset = Vector2(0, -14)
 	add_child(_sprite)
@@ -211,10 +221,32 @@ func _die() -> void:
 	_shape.set_deferred("disabled", true)
 	velocity = Vector2.ZERO
 	died.emit(self)
+	_puff()
 	var tween := create_tween()
 	tween.tween_property(_sprite, "scale", Vector2(1.4, 0.1), 0.2)
 	tween.parallel().tween_property(_sprite, "modulate:a", 0.0, 0.2)
 	tween.tween_callback(queue_free)
+
+
+## A few specks fly out when the slime pops.
+func _puff() -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var color := Color(0.55, 0.85, 0.95) if variant == "frost" else Color(0.45, 0.85, 0.5)
+	for i in 8:
+		var speck := ColorRect.new()
+		speck.color = color
+		speck.size = Vector2(2, 2)
+		speck.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		speck.z_index = 3
+		speck.position = position + Vector2(_rng.randf_range(-5.0, 5.0), -8.0 + _rng.randf_range(-4.0, 4.0))
+		parent.add_child(speck)
+		var tween := speck.create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(speck, "position", speck.position + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(8.0, 20.0), 0.4)
+		tween.tween_property(speck, "modulate:a", 0.0, 0.4)
+		tween.chain().tween_callback(speck.queue_free)
 
 
 func _draw() -> void:

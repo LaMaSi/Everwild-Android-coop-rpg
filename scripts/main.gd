@@ -107,6 +107,10 @@ var _save_timer := 0.0
 var _reveal_timer := 0.0
 var _shop_open := false
 var _selected_slot := ""
+var _choosing := false
+var _choice_overlay: Control
+var _action_buttons: Dictionary = {}
+var _insets := Vector4.ZERO
 
 
 func _ready() -> void:
@@ -114,6 +118,7 @@ func _ready() -> void:
 	var window_size := get_window().size
 	UiTheme.ui_scale = maxf(1.0, minf(float(window_size.x) / 360.0, float(window_size.y) / 720.0))
 	theme = UiTheme.build()
+	_insets = _safe_insets()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Store.migrate_legacy()
 	WorldStore.migrate_legacy()
@@ -135,6 +140,27 @@ func _ready() -> void:
 
 
 ## Starts (or restarts) the game in the given world with the given character.
+## Space (in interface units) the phone's notch, rounded corners and gesture bar
+## take: x = left, y = top, z = right, w = bottom.
+func _safe_insets() -> Vector4:
+	var screen := DisplayServer.screen_get_size()
+	var safe := DisplayServer.get_display_safe_area()
+	if safe.size.x <= 0 or safe.size.y <= 0 or screen.x <= 0:
+		return Vector4.ZERO
+	var unit := maxf(0.01, minf(float(screen.x) / 360.0, float(screen.y) / 720.0))
+	return Vector4(
+		maxf(0.0, float(safe.position.x)) / unit,
+		maxf(0.0, float(safe.position.y)) / unit,
+		maxf(0.0, float(screen.x - safe.end.x)) / unit,
+		maxf(0.0, float(screen.y - safe.end.y)) / unit
+	)
+
+
+## Side margin that keeps HUD parts away from notches and rounded corners.
+func _edge(minimum: float) -> int:
+	return int(maxf(minimum, maxf(_insets.x, _insets.z) + 6.0))
+
+
 func _start_game(record: Dictionary, character: Dictionary) -> void:
 	# Where to continue: the place the previous character stood (same world), or
 	# the one this character last saved in this world.
@@ -180,6 +206,10 @@ func _teardown_game() -> void:
 		_save_world_now()
 	_mana_row = null
 	_gold_label = null
+	_choosing = false
+	_choice_overlay = null
+	_action_buttons.clear()
+	Engine.time_scale = 1.0
 	_shop_open = false
 	_state_dirty = false
 	if _game_root != null:
@@ -279,6 +309,7 @@ func _build_world_area() -> Control:
 	_player.set_spell(spark, Stats.spell_damage(_character, spark))
 	_player.health_changed.connect(_on_health_changed)
 	_player.died.connect(_on_player_died)
+	_player.hit_landed.connect(_on_hit_landed)
 
 	_camera = Camera2D.new()
 	_camera.zoom = Vector2(WORLD_ZOOM, WORLD_ZOOM)
@@ -302,7 +333,7 @@ func _build_world_area() -> Control:
 	_debug_label.add_theme_font_override("font", ThemeDB.fallback_font)
 	_debug_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_debug_label.add_theme_constant_override("outline_size", 3)
-	_debug_label.position = Vector2(6, 4)
+	_debug_label.position = Vector2(maxf(6.0, _insets.x + 8.0), maxf(4.0, _insets.y + 4.0))
 	area.add_child(_debug_label)
 
 	_build_gold_hud(area)
@@ -318,7 +349,7 @@ func _build_gold_hud(area: Control) -> void:
 	area.add_child(row)
 	# Phones with a notch and round corners hide the very corner, so it sits lower and inwards.
 	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 0)
-	row.position = Vector2(22, 44)
+	row.position = Vector2(maxf(22.0, _insets.x + 14.0), maxf(44.0, _insets.y + 10.0))
 	var coin := TextureRect.new()
 	coin.texture = load(COIN_TEXTURE)
 	coin.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -426,7 +457,7 @@ func _margin(horizontal: int, vertical: int) -> MarginContainer:
 func _build_vitals_strip() -> Control:
 	var strip := PanelContainer.new()
 	strip.add_theme_stylebox_override("panel", _panel_style(3))
-	var margin := _margin(8, 5)
+	var margin := _margin(_edge(10.0), 5)
 	strip.add_child(margin)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
@@ -573,7 +604,7 @@ func _play_confetti() -> void:
 func _build_menu_strip() -> Control:
 	var strip := PanelContainer.new()
 	strip.add_theme_stylebox_override("panel", _panel_style(2))
-	var margin := _margin(6, 4)
+	var margin := _margin(_edge(8.0), 4)
 	strip.add_child(margin)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
@@ -635,7 +666,8 @@ func _build_controls_panel() -> Control:
 	var bar := PanelContainer.new()
 	bar.custom_minimum_size = Vector2(0, CONTROLS_HEIGHT)
 	bar.add_theme_stylebox_override("panel", _panel_style(2))
-	var margin := _margin(10, 10)
+	var margin := _margin(_edge(16.0), 10)
+	margin.add_theme_constant_override("margin_bottom", int(maxf(10.0, _insets.w + 6.0)))
 	bar.add_child(margin)
 	var row := HBoxContainer.new()
 	margin.add_child(row)
@@ -666,6 +698,7 @@ func _build_controls_panel() -> Control:
 		button.position = spec[1] - Vector2(spec[2], spec[2])
 		button.action_pressed.connect(_on_action_pressed)
 		cluster.add_child(button)
+		_action_buttons[str(spec[0])] = button
 	return bar
 
 
@@ -1088,9 +1121,63 @@ func _reveal_now() -> void:
 
 
 func _on_exit_entered(info: Dictionary) -> void:
-	if _traveling or Time.get_ticks_msec() - _arrived_at_msec < 1500:
+	if _traveling or _choosing or Time.get_ticks_msec() - _arrived_at_msec < 1500:
 		return
-	_travel(info)
+	_show_destinations(info)
+
+
+## A bridge offers every island within reach; the player picks where to go.
+func _show_destinations(info: Dictionary) -> void:
+	_choosing = true
+	_player.move_input = Vector2.ZERO
+	_viewport.process_mode = Node.PROCESS_MODE_DISABLED
+	var overlay := ColorRect.new()
+	overlay.color = Color(0, 0, 0, 0.5)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_world_area.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_choice_overlay = overlay
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var box := UiTheme.parchment_panel()
+	center.add_child(box)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	column.custom_minimum_size = Vector2(250, 0)
+	box.add_child(column)
+	var title := UiTheme.ink_label("Where to?", 20, false)
+	title.add_theme_font_override("font", UiTheme.title_font())
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(title)
+	for option in info.get("options", []):
+		var biome_name: String = Biomes.get_biome(str(option["biome"]))["name"]
+		var button := Button.new()
+		button.text = "%s\n%s, %s" % [str(option["to_name"]), biome_name, str(option["size"])]
+		button.custom_minimum_size = Vector2(0, 56)
+		button.pressed.connect(_choose_destination.bind(option))
+		column.add_child(button)
+	var stay := Button.new()
+	stay.text = "Stay here"
+	stay.custom_minimum_size = Vector2(0, 44)
+	stay.pressed.connect(_close_destinations)
+	column.add_child(stay)
+
+
+func _close_destinations() -> void:
+	if _choice_overlay != null:
+		_choice_overlay.queue_free()
+		_choice_overlay = null
+	if _viewport != null:
+		_viewport.process_mode = Node.PROCESS_MODE_INHERIT
+	if _player != null:
+		_player.move_input = _move_dir
+	_choosing = false
+
+
+func _choose_destination(option: Dictionary) -> void:
+	_close_destinations()
+	_travel(option)
 
 
 func _travel(info: Dictionary) -> void:
@@ -1365,6 +1452,72 @@ func _show_shop() -> void:
 		button.pressed.connect(_buy_weapon.bind(str(weapon_id), price))
 		row.add_child(button)
 		_panel_actions.add_child(row)
+	_add_sell_section()
+
+
+## What the merchant pays for things you carry.
+func _add_sell_section() -> void:
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 4)
+	var item_data := GameData.items()
+	var carried := Stats.items(_character)
+	for item_id in carried:
+		var info: Dictionary = item_data.get(str(item_id), {})
+		rows.add_child(
+			_sell_row("%s x%d" % [str(info.get("name", item_id)), int(carried[item_id])], int(info.get("price", 1)), "", _sell_item.bind(str(item_id)))
+		)
+	var weapons := GameData.weapons()
+	var equipped := Stats.equipped_weapon_id(_character)
+	for weapon_id in Stats.owned_weapons(_character):
+		if str(weapon_id) == Stats.DEFAULT_WEAPON:
+			continue
+		var weapon: Dictionary = weapons.get(str(weapon_id), {})
+		var blocked := "Equipped" if str(weapon_id) == equipped else ""
+		rows.add_child(_sell_row(str(weapon.get("name", weapon_id)), int(float(weapon.get("price", 10)) * 0.5), blocked, _sell_weapon.bind(str(weapon_id))))
+	_panel_actions.add_child(UiTheme.ink_label("Sell", 16))
+	if rows.get_child_count() == 0:
+		_panel_actions.add_child(UiTheme.ink_label("You have nothing to sell. Pick plants and bring them here.", 13))
+	else:
+		_panel_actions.add_child(rows)
+
+
+func _sell_row(text: String, price: int, blocked: String, handler: Callable) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var label := UiTheme.ink_label(text, 14)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(label)
+	var button := Button.new()
+	button.text = blocked if blocked != "" else "Sell %d" % price
+	button.disabled = blocked != ""
+	button.custom_minimum_size = Vector2(92, 36)
+	button.pressed.connect(handler)
+	row.add_child(button)
+	return row
+
+
+func _sell_item(item_id: String) -> void:
+	if Stats.item_count(_character, item_id) <= 0:
+		return
+	var info: Dictionary = GameData.items().get(item_id, {})
+	Stats.add_item(_character, item_id, -1)
+	Stats.add_gold(_character, int(info.get("price", 1)))
+	Store.save_character(_character)
+	_update_gold()
+	_show_shop()
+
+
+func _sell_weapon(weapon_id: String) -> void:
+	if not Stats.owned_weapons(_character).has(weapon_id) or Stats.equipped_weapon_id(_character) == weapon_id:
+		return
+	var weapon: Dictionary = GameData.weapons().get(weapon_id, {})
+	Stats.add_gold(_character, int(float(weapon.get("price", 10)) * 0.5))
+	Stats.remove_weapon(_character, weapon_id)
+	Store.save_character(_character)
+	_update_gold()
+	_toast("Sold %s" % str(weapon.get("name", weapon_id)))
+	_show_shop()
 
 
 func _buy_weapon(weapon_id: String, price: int) -> void:
@@ -1397,14 +1550,19 @@ func _map_text() -> String:
 				]
 			)
 		)
-		for exit_info in island["exits"]:
-			lines.append("    exit to %s" % exit_info["to_name"])
+		var reach: PackedStringArray = []
+		for option in island["exits"][0]["options"]:
+			reach.append(str(option["to_name"]))
+		lines.append("    bridges to: %s" % ", ".join(reach))
 	lines.append("")
 	lines.append("(Prototype map: a list for now.)")
 	return "\n".join(lines)
 
 
 func _process(delta: float) -> void:
+	if _player != null:
+		for kind in _action_buttons:
+			_action_buttons[kind].set_cooldown(_player.cooldown_ratio(str(kind)))
 	if _island != null and _player != null and not _traveling:
 		_island.world_now = Time.get_unix_time_from_system()
 		_reveal_timer += delta
@@ -1466,10 +1624,33 @@ func _update_level_label() -> void:
 		_level_label.text = "Lv %d" % Stats.level(_character)
 
 
+func _on_hit_landed(_enemy: Node2D) -> void:
+	_shake_camera(3.0)
+	_hit_stop()
+
+
+func _shake_camera(strength: float) -> void:
+	if _camera == null:
+		return
+	var tween := create_tween()
+	for i in 3:
+		tween.tween_property(_camera, "position", Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * strength, 0.03)
+	tween.tween_property(_camera, "position", Vector2.ZERO, 0.04)
+
+
+## A very short slow-down when a hit lands, so it feels heavier.
+func _hit_stop() -> void:
+	if Engine.time_scale < 1.0:
+		return
+	Engine.time_scale = 0.12
+	await get_tree().create_timer(0.05, true, false, true).timeout
+	Engine.time_scale = 1.0
+
+
 func _on_enemy_died(enemy: Node2D) -> void:
 	var reward: int = enemy.xp_reward
 	var rules := GameData.rules()
-	var gold_reward := randi_range(int(rules.get("slime_gold_min", 1)), int(rules.get("slime_gold_max", 3)))
+	var gold_reward := randi_range(int(rules.get("slime_gold_min", 1)), int(rules.get("slime_gold_max", 3))) + int(enemy.gold_bonus)
 	Stats.add_gold(_character, gold_reward)
 	_update_gold()
 	FloatingText.spawn_pickup(_player.get_parent(), enemy.global_position + Vector2(0, -28), COIN_TEXTURE, "+%d" % gold_reward)
@@ -1555,5 +1736,7 @@ func _notification(what: int) -> void:
 func _handle_back() -> void:
 	if _menu != null:
 		_menu.handle_back()
+	elif _choice_overlay != null:
+		_close_destinations()
 	elif _panel_open:
 		_close_panel()

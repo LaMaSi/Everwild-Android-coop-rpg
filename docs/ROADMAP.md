@@ -66,3 +66,10 @@ mechanics (6) need the combat, items and dungeon to exist before they can be des
 - Pickup popups (coin/plant icon + text rising and fading); coin counter moved away from the screen corner.
 - Long sword: same hilt as the short sword, longer blade, faster swing than before; merchant is solid.
 - Stumps stay after reload; players continue where they were (also when switching character in a world).
+
+## v0.21 changes (unverified until CI + playtest)
+- Bridges offer a choice of nearby islands (sea chart positions + range in world_gen.gd); you arrive at the bridge facing where you came from.
+- Frost slime (light blue, stronger, +2 coins) on snow islands.
+- Cooldown wedge on the action buttons; screen shake, hit-stop and a pop of specks when slimes die.
+- HUD keeps clear of notches/rounded corners (display safe area).
+- Merchant buys plants and spare weapons; readable world labels; smaller inventory grid.

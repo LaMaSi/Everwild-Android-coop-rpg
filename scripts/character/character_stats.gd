@@ -125,6 +125,16 @@ static func add_weapon(character: Dictionary, weapon_id: String) -> void:
 	character["weapons"] = owned
 
 
+static func remove_weapon(character: Dictionary, weapon_id: String) -> void:
+	if weapon_id == DEFAULT_WEAPON:
+		return
+	var owned := owned_weapons(character).duplicate()
+	owned.erase(weapon_id)
+	character["weapons"] = owned
+	if equipped_weapon_id(character) == weapon_id:
+		character["equipped_weapon"] = DEFAULT_WEAPON
+
+
 static func equip_weapon(character: Dictionary, weapon_id: String) -> bool:
 	if not owned_weapons(character).has(weapon_id):
 		return false

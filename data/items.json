@@ -1,37 +1,43 @@
 {
-  "_note": "Items you can carry. heal_life and heal_mana are restored when used. Plants give the item with the same id.",
+  "_note": "Items you can carry. heal_life and heal_mana are restored when used. Plants give the item with the same id. price is what a merchant pays for one.",
   "items": {
     "herb": {
       "name": "Healing herb",
       "description": "Restores 10 life.",
-      "heal_life": 10
+      "heal_life": 10,
+      "price": 3
     },
     "mushroom": {
       "name": "Red mushroom",
       "description": "Restores 5 life and 3 mana.",
       "heal_life": 5,
-      "heal_mana": 3
+      "heal_mana": 3,
+      "price": 4
     },
     "berries": {
       "name": "Wild berries",
       "description": "Restores 8 mana.",
-      "heal_mana": 8
+      "heal_mana": 8,
+      "price": 3
     },
     "frostbloom": {
       "name": "Frostbloom",
       "description": "Restores 10 life.",
-      "heal_life": 10
+      "heal_life": 10,
+      "price": 5
     },
     "snow_mushroom": {
       "name": "Frost cap",
       "description": "Restores 4 life and 4 mana.",
       "heal_life": 4,
-      "heal_mana": 4
+      "heal_mana": 4,
+      "price": 5
     },
     "winterberry": {
       "name": "Winterberries",
       "description": "Restores 8 mana.",
-      "heal_mana": 8
+      "heal_mana": 8,
+      "price": 4
     }
   }
 }

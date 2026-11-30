@@ -25,7 +25,7 @@ func _ready() -> void:
 	sprite.offset = Vector2(0, -dock.get_height() / 2.0)
 	add_child(sprite)
 
-	add_child(UiTheme.world_label("> " + str(info.get("to_name", "?")), -62))
+	add_child(UiTheme.world_label("Bridge", -62))
 
 
 func _on_body_entered(body: Node2D) -> void:

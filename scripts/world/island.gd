@@ -610,6 +610,9 @@ func _place_enemies() -> void:
 			continue
 		var slime = SlimeScript.new()
 		slime.uid = uid
+		# On snow islands about half of the slimes are the stronger frost kind.
+		if str(spec["biome"]) == "snow" and uid % 2 == 0:
+			slime.variant = "frost"
 		slime.position = tile_center(tile)
 		slime.died.connect(_on_enemy_died)
 		_entities.add_child(slime)
@@ -758,7 +761,7 @@ func map_markers() -> Array:
 	for exit_info in spec["exits"]:
 		var tile: Vector2i = gate_tile(int(exit_info["id"]))
 		if tile.x >= 0:
-			markers.append({"kind": "exit", "tile": tile, "label": "To " + str(exit_info["to_name"]), "seen": is_seen(tile)})
+			markers.append({"kind": "exit", "tile": tile, "label": "Bridge", "seen": is_seen(tile)})
 	for node in get_tree().get_nodes_in_group("locations"):
 		var location_tile := Vector2i(int(node.position.x / TILE), int(node.position.y / TILE))
 		markers.append({"kind": str(node.kind), "tile": location_tile, "label": str(node.display_name), "seen": is_seen(location_tile)})

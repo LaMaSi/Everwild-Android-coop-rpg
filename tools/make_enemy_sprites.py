@@ -77,6 +77,17 @@ d.rectangle([7, 12, 8, 13], fill=(120, 80, 40, 255))
 d.point([(7, 14), (8, 14)], fill=(190, 150, 60, 255))
 outline(sword).resize((32, 32), Image.NEAREST).save(f"{out}/weapons/short_sword.png", optimize=True)
 
+# The frost slime: the same picture in light blue.
+FROST = {(90, 205, 100): (120, 195, 240), (180, 245, 170): (205, 238, 255), (55, 140, 70): (70, 125, 195)}
+frost = Image.open(f"{out}/sprites/slime.png").convert("RGBA")
+pixels = frost.load()
+for fy in range(frost.height):
+    for fx in range(frost.width):
+        r, g, b, a = pixels[fx, fy]
+        if a and (r, g, b) in FROST:
+            pixels[fx, fy] = FROST[(r, g, b)] + (a,)
+frost.save(f"{out}/sprites/slime_frost.png", optimize=True)
+
 sheet = Image.new("RGBA", (120, 64), (60, 90, 60, 255))
 sheet.alpha_composite(Image.open(f"{out}/sprites/slime.png"), (8, 16))
 sheet.alpha_composite(Image.open(f"{out}/weapons/short_sword.png"), (70, 16))

@@ -8,6 +8,7 @@ extends CharacterBody2D
 signal health_changed(current: int, maximum: int)
 signal mana_changed(current: float, maximum: int)
 signal died
+signal hit_landed(enemy: Node2D)
 
 const FloatingText = preload("res://scripts/world/floating_text.gd")
 const SpellBoltScript = preload("res://scripts/world/spell_bolt.gd")
@@ -47,6 +48,8 @@ var _held_sprite: Sprite2D
 var _hand := DEFAULT_HAND
 var _trail_timer := 0.0
 var _spell_cooldown := 0.0
+var _spell_cooldown_total := 0.45
+var _attack_cooldown_total := 0.45
 var _dodge_time := 0.0
 var _dodge_cooldown := 0.0
 var _dodge_dir := Vector2.DOWN
@@ -186,6 +189,17 @@ func dodge() -> void:
 	_ghost_timer = 0.0
 
 
+## How much of an action's cooldown is left (1 = just used, 0 = ready).
+func cooldown_ratio(kind: String) -> float:
+	if kind == "attack":
+		return clampf(_attack_cooldown / maxf(0.01, _attack_cooldown_total), 0.0, 1.0)
+	if kind == "spell":
+		return clampf(_spell_cooldown / maxf(0.01, _spell_cooldown_total), 0.0, 1.0)
+	if kind == "dodge":
+		return clampf(_dodge_cooldown / DODGE_COOLDOWN, 0.0, 1.0)
+	return 0.0
+
+
 ## Casts the spell: a bolt of energy in the facing direction. Costs mana.
 func cast_spell() -> bool:
 	if is_dead or _spell_cooldown > 0.0 or spell.is_empty():
@@ -194,10 +208,12 @@ func cast_spell() -> bool:
 	if mana < cost:
 		FloatingText.spawn(get_parent(), global_position + Vector2(0, -34), "No mana", Color(0.6, 0.7, 1.0))
 		_spell_cooldown = 0.3
+		_spell_cooldown_total = 0.3
 		return false
 	mana -= cost
 	mana_changed.emit(mana, max_mana)
 	_spell_cooldown = float(spell.get("cooldown", 0.45))
+	_spell_cooldown_total = _spell_cooldown
 	var bolt := SpellBoltScript.new()
 	bolt.direction = facing
 	bolt.speed = float(spell.get("speed", 240.0))
@@ -214,6 +230,7 @@ func attack() -> void:
 		return
 	var swing_time := float(weapon.get("swing_time", 0.18))
 	_attack_cooldown = float(weapon.get("cooldown", 0.45))
+	_attack_cooldown_total = _attack_cooldown
 	_swinging = swing_time
 	var arc := deg_to_rad(float(weapon.get("arc_degrees", 110.0)))
 	var angle := facing.angle()
@@ -243,6 +260,7 @@ func _apply_hits(angle: float, arc: float) -> void:
 		var point_blank := body_center.distance_to(enemy.global_position + Vector2(0, -8)) < CLOSE_HIT_DISTANCE
 		if point_blank or absf(angle_difference(angle, to_enemy.angle())) <= arc * 0.5 + 0.2:
 			enemy.take_damage(attack_damage, to_enemy.normalized(), float(weapon.get("knockback", 140.0)))
+			hit_landed.emit(enemy)
 	# Trees (and later other things) can be hacked at too.
 	for prop in get_tree().get_nodes_in_group("destructibles"):
 		var to_prop: Vector2 = prop.global_position + Vector2(0, -8) - origin
