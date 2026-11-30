@@ -109,3 +109,6 @@ mechanics (6) need the combat, items and dungeon to exist before they can be des
 ## v0.28: docks and tidier names (unverified)
 - Exits are docks now: a wooden pier reaching into the water with posts and a rowing boat (four pictures, the pier points toward open water). Labels say "Dock".
 - Names in the world fade in when you are close (people 90 units, docks 150, places 240) so they no longer pile up. Names of people inside buildings sit under the roof.
+
+## v0.29: new body font (unverified)
+- Body text is now Orange Kid (CC0): sturdier and easier to read than Return of Ganon. Body sizes are 15% larger; headlines (DPComic) keep their crisp, snapped sizes. Return of Ganon UI was removed.

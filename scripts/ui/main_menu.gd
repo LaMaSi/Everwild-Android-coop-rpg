@@ -121,7 +121,7 @@ func _clear() -> void:
 func _title(text: String) -> void:
 	var banner := UiTheme.parchment_panel()
 	var label := UiTheme.ink_label(text, 24)
-	label.add_theme_font_override("font", UiTheme.title_font())
+	UiTheme.use_title_font(label)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.add_child(label)
 	_content.add_child(banner)

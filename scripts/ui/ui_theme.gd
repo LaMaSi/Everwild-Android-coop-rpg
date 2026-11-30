@@ -33,7 +33,7 @@ static func flat(bg: Color, border: Color, border_width: int = 2, radius: int = 
 
 const FONT_HERO := "res://assets/fonts/ferrum.otf"
 const FONT_HEADLINE := "res://assets/fonts/dpcomic.ttf"
-const FONT_BODY := "res://assets/fonts/return_of_ganon_ui.ttf"
+const FONT_BODY := "res://assets/fonts/orange_kid.otf"
 
 static var _hero_font: Font
 static var _headline_font: Font
@@ -64,13 +64,13 @@ static func title_font() -> Font:
 	return _headline_font
 
 
-## Return of Ganon UI: the main text (a bold copy of Return of Ganon, made by
-## tools/make_ui_font.py). It has no "+ / % & _ •", so those come from DPComic,
-## which is in the same pixel style.
+## Orange Kid by Ray Larabie (CC0): the main text. A clean, sturdy pixel-style
+## sans that has every glyph we need (+ / % & _ and the bullet).
 static func body_font() -> Font:
 	if _body_font == null:
 		var variation := FontVariation.new()
-		variation.base_font = _load_font(FONT_BODY, true)
+		variation.base_font = _load_font(FONT_BODY, false)
+		variation.variation_embolden = 0.12
 		variation.fallbacks = [title_font()]
 		_body_font = variation
 	return _body_font
@@ -111,14 +111,27 @@ static func world_label(text: String, y: float, radius: float = 0.0, z: int = 50
 static var ui_scale := 3.0
 
 
-## Snaps a text size to one where every pixel of the pixel font covers a whole
-## number of screen pixels (otherwise thin strokes come out uneven or vanish).
-## The font is 16 pixels tall per em; text is never smaller than 3 screen pixels
-## per font pixel, so it stays readable.
+## Orange Kid has small letters for its size, so body text is made a little larger.
+const BODY_BOOST := 1.15
+
+
+## The text size to use for a body-text size written in the code.
 static func fs(base_size: int) -> int:
-	var per_font_pixel := float(base_size) * ui_scale / 16.0
+	return maxi(15, roundi(float(base_size) * BODY_BOOST))
+
+
+## Snaps a text size for the pixel-art headline font (DPComic): every pixel of it
+## should cover a whole number of screen pixels, otherwise thin strokes come out uneven.
+static func snap_pixel(size: int) -> int:
+	var per_font_pixel := float(size) * ui_scale / 16.0
 	var whole := maxf(3.0, roundf(per_font_pixel))
 	return roundi(whole * 16.0 / ui_scale)
+
+
+## Gives a label or button the headline font at a size that stays crisp.
+static func use_title_font(node: Control) -> void:
+	node.add_theme_font_override("font", title_font())
+	node.add_theme_font_size_override("font_size", snap_pixel(node.get_theme_font_size("font_size")))
 
 
 ## Tightens a button's side padding (for crowded rows such as the menu strip).
@@ -253,5 +266,5 @@ static func make_primary(button: Button) -> void:
 	button.add_theme_stylebox_override("normal", flat(Color(0.18, 0.36, 0.18), GOLD, 3, 8))
 	button.add_theme_stylebox_override("hover", flat(Color(0.22, 0.42, 0.22), GOLD, 3, 8))
 	button.add_theme_stylebox_override("pressed", flat(Color(0.13, 0.28, 0.13), ORANGE, 3, 8))
-	button.add_theme_font_override("font", title_font())
 	button.add_theme_font_size_override("font_size", fs(22))
+	use_title_font(button)

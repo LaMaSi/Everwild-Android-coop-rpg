@@ -492,7 +492,7 @@ func _build_panel(parent: Control) -> void:
 	var header := HBoxContainer.new()
 	box.add_child(header)
 	_panel_title = UiTheme.ink_label("", 18, false)
-	_panel_title.add_theme_font_override("font", UiTheme.title_font())
+	UiTheme.use_title_font(_panel_title)
 	_panel_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_panel_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(_panel_title)
@@ -710,7 +710,7 @@ func _build_menu_strip() -> Control:
 		UiTheme.compact(button)
 		if entry[0] == "menu":
 			# The dots come from the headline font, which has them.
-			button.add_theme_font_override("font", UiTheme.title_font())
+			UiTheme.use_title_font(button)
 		if entry[0] == "menu":
 			button.pressed.connect(_open_menu.bind(true))
 		else:
@@ -1286,7 +1286,7 @@ func _open_overlay(title_text: String, pause_world: bool) -> VBoxContainer:
 	column.custom_minimum_size = Vector2(250, 0)
 	box.add_child(column)
 	var title := UiTheme.ink_label(title_text, 20, false)
-	title.add_theme_font_override("font", UiTheme.title_font())
+	UiTheme.use_title_font(title)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	return column
@@ -1365,7 +1365,7 @@ func _build_loading_screen() -> void:
 	_loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_loading_label = UiTheme.ink_label("", 24)
 	_loading_label.add_theme_color_override("font_color", UiTheme.CREAM)
-	_loading_label.add_theme_font_override("font", UiTheme.title_font())
+	UiTheme.use_title_font(_loading_label)
 	_loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_loading_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_loading.add_child(_loading_label)
@@ -2086,7 +2086,7 @@ func _build_death_screen() -> void:
 	title.text = "You died"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", UiTheme.fs(36))
-	title.add_theme_font_override("font", UiTheme.title_font())
+	UiTheme.use_title_font(title)
 	box.add_child(title)
 	var button := Button.new()
 	button.text = "Get up again"

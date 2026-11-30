@@ -188,7 +188,7 @@ func _label(text: String, font_size: int, color: Color = Color(0, 0, 0, 0), wrap
 func _build_title() -> Control:
 	var banner := UiTheme.parchment_panel()
 	var title := UiTheme.ink_label("Create your character", 24)
-	title.add_theme_font_override("font", UiTheme.title_font())
+	UiTheme.use_title_font(title)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.add_child(title)
 	return banner
@@ -320,7 +320,7 @@ func _build_points() -> Control:
 	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	pill.custom_minimum_size = Vector2(240, 0)
 	_points_label = UiTheme.ink_label("", 20, false)
-	_points_label.add_theme_font_override("font", UiTheme.title_font())
+	UiTheme.use_title_font(_points_label)
 	_points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pill.add_child(_points_label)
 	box.add_child(pill)
@@ -337,7 +337,7 @@ func _build_attributes() -> Control:
 	panel.add_child(box)
 
 	var heading := UiTheme.ink_label("Attributes", 22)
-	heading.add_theme_font_override("font", UiTheme.title_font())
+	UiTheme.use_title_font(heading)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(heading)
 	box.add_child(UiTheme.ornament(UiTheme.DIVIDER, 12))
@@ -357,7 +357,7 @@ func _build_ambitions() -> Control:
 	box.add_theme_constant_override("separation", 6)
 	panel.add_child(box)
 	var heading := UiTheme.ink_label("Ambition", 22)
-	heading.add_theme_font_override("font", UiTheme.title_font())
+	UiTheme.use_title_font(heading)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(heading)
 	box.add_child(UiTheme.ornament(UiTheme.DIVIDER, 12))
@@ -441,7 +441,7 @@ func _build_trait_panel(kind: String, heading_text: String) -> Control:
 	panel.add_child(box)
 
 	var heading := _label(heading_text, 22, UiTheme.GOLD)
-	heading.add_theme_font_override("font", UiTheme.title_font())
+	UiTheme.use_title_font(heading)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(heading)
 
@@ -479,7 +479,7 @@ func _build_picker(kind: String, title_text: String) -> Control:
 	margin.add_child(box)
 
 	var title := _label(title_text, 26, UiTheme.GOLD)
-	title.add_theme_font_override("font", UiTheme.title_font())
+	UiTheme.use_title_font(title)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	box.add_child(UiTheme.ornament(UiTheme.DIVIDER, 12))
@@ -562,7 +562,7 @@ func _build_review() -> void:
 	margin.add_child(box)
 
 	var title := _label("Review your character", 24, UiTheme.GOLD)
-	title.add_theme_font_override("font", UiTheme.title_font())
+	UiTheme.use_title_font(title)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 
