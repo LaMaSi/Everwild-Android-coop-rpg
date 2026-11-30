@@ -26,6 +26,7 @@ const BadgeArrowScript = preload("res://scripts/ui/badge_arrow.gd")
 const GradientBarScript = preload("res://scripts/ui/gradient_bar.gd")
 const CharacterSprites = preload("res://scripts/character/character_sprites.gd")
 const UiTheme = preload("res://scripts/ui/ui_theme.gd")
+const Quests = preload("res://scripts/character/quests.gd")
 const CoopScript = preload("res://scripts/net/coop.gd")
 const DiscoveryScript = preload("res://scripts/net/lan_discovery.gd")
 const IslandMapScript = preload("res://scripts/ui/island_map.gd")
@@ -120,6 +121,8 @@ var _net_state: Dictionary = {}
 var _join_character: Dictionary = {}
 var _connect_overlay: Control
 var _join_ip := ""
+var _objective_label: Label
+var _dialogue_npc: Node2D
 var _waiting_for_guest := false
 
 
@@ -147,7 +150,12 @@ func _ready() -> void:
 			if _player != null:
 				_player.take_damage(amount, direction)
 	)
-	_coop.kill_reward.connect(func(xp: int, gold: int) -> void: _grant_rewards(xp, gold, _player.global_position + Vector2(0, -6)))
+	_coop.kill_reward.connect(
+		func(xp: int, gold: int, variant: String) -> void:
+			if _player != null:
+				_grant_rewards(xp, gold, _player.global_position + Vector2(0, -6))
+				_quest_event(Quests.on_kill(_character, variant))
+	)
 	_coop.travel_offered.connect(_on_coop_travel_offered)
 	_coop.travel_go.connect(_on_coop_travel_go)
 	_coop.travel_requested.connect(_on_coop_travel_requested)
@@ -249,6 +257,8 @@ func _teardown_game() -> void:
 	_choosing = false
 	_choice_overlay = null
 	_waiting_for_guest = false
+	_objective_label = null
+	_dialogue_npc = null
 	_action_buttons.clear()
 	Engine.time_scale = 1.0
 	_shop_open = false
@@ -412,6 +422,42 @@ func _build_gold_hud(area: Control) -> void:
 	_gold_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_gold_label)
 	_update_gold()
+	_objective_label = Label.new()
+	_objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_objective_label.add_theme_font_size_override("font_size", UiTheme.fs(13))
+	_objective_label.add_theme_color_override("font_color", Color(1.0, 0.96, 0.82))
+	_objective_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_objective_label.add_theme_constant_override("outline_size", 4)
+	area.add_child(_objective_label)
+	_objective_label.position = row.position + Vector2(0, 28)
+	_update_objective()
+
+
+## The first task being worked on, shown under the coin counter.
+func _update_objective() -> void:
+	if _objective_label == null:
+		return
+	var open := Quests.active(_character)
+	if open.is_empty():
+		_objective_label.visible = false
+		return
+	var quest_id := str(open[0])
+	var title := str(Quests.definition(quest_id).get("title", "Task"))
+	_objective_label.visible = true
+	if Quests.status(_character, quest_id) == "ready":
+		_objective_label.text = "%s: hand it in!" % title
+	else:
+		_objective_label.text = "%s: %s" % [title, Quests.progress_text(_character, quest_id)]
+
+
+## Call after something that may move a task along (a kill, a visit, a talk).
+func _quest_event(newly_ready: Array) -> void:
+	for quest_id in newly_ready:
+		_toast("%s: ready to hand in!" % str(Quests.definition(str(quest_id)).get("title", "Task")))
+	_update_objective()
+	Store.save_character(_character)
+	if _active_panel == "quests":
+		_show_quests()
 
 
 func _update_gold() -> void:
@@ -788,6 +834,10 @@ func _interact() -> void:
 			if _active_panel == "inventory":
 				_show_inventory()
 		return
+	var npc: Node2D = _island.nearest_in_group("npcs", _player.global_position, 70.0)
+	if npc != null:
+		_open_dialogue(npc)
+		return
 	var merchant: Node2D = _island.nearest_in_group("merchants", _player.global_position, 110.0)
 	if merchant != null:
 		_open_shop()
@@ -825,6 +875,8 @@ func _toggle_panel(panel_id: String) -> void:
 		_show_map()
 	elif panel_id == "inventory":
 		_show_inventory()
+	elif panel_id == "quests":
+		_show_quests()
 	else:
 		_panel_title.text = PANELS[panel_id][0]
 		_panel_body.text = PANELS[panel_id][1]
@@ -887,6 +939,9 @@ func _character_text() -> String:
 		lines.append("Level %d    XP %d / %d" % [current_level, Stats.xp(_character), Stats.xp_needed(current_level)])
 	lines.append("Life %d / %d" % [_player.health, _player.max_health])
 	lines.append("Weapon: %s (damage %d)" % [str(Stats.equipped_weapon(_character).get("name", "none")), _player.attack_damage])
+	var ambition_line := Quests.ambition_text(_character)
+	if ambition_line != "":
+		lines.append(ambition_line)
 	lines.append("")
 	var chosen: Array = []
 	chosen.append_array(_character.get("feats", []))
@@ -1122,6 +1177,7 @@ func _enter_island(island_id: int, exit_id: int) -> void:
 	_arrived_at_msec = Time.get_ticks_msec()
 	_reveal_now()
 	_coop.set_island(_island, island_id, _player)
+	_quest_event(Quests.on_visit(_character, str(_island.spec.get("name", ""))))
 	if not _client_mode:
 		_coop.host_arrived()
 	if _island.merchant_is_new:
@@ -1314,6 +1370,138 @@ func _build_loading_screen() -> void:
 
 
 # --- Inventory, map and shop panels ---------------------------------------------
+
+
+func _show_quests() -> void:
+	_active_panel = "quests"
+	_panel_title.text = "Quests"
+	_panel_body.text = ""
+	_clear_panel_actions()
+	var ambition_line := Quests.ambition_text(_character)
+	if ambition_line != "":
+		_panel_actions.add_child(UiTheme.ink_label(ambition_line, 14))
+	var open := Quests.active(_character)
+	_panel_actions.add_child(UiTheme.ink_label("Tasks", 16))
+	if open.is_empty():
+		_panel_actions.add_child(UiTheme.ink_label("Nothing yet. Talk to the person standing by the houses in a town.", 13))
+	for quest_id in open:
+		var quest := Quests.definition(str(quest_id))
+		var ready := Quests.status(_character, str(quest_id)) == "ready"
+		var giver: Dictionary = GameData.npcs().get(str(quest.get("giver", "")), {})
+		var line := "%s\n%s" % [str(quest.get("title", quest_id)), "Ready to hand in!" if ready else Quests.progress_text(_character, str(quest_id))]
+		line += "\nFrom %s, %s" % [str(giver.get("name", "someone")), str(quest.get("giver", "?"))]
+		_panel_actions.add_child(UiTheme.ink_label(line, 13))
+	var finished := Quests.done_count(_character)
+	if finished > 0:
+		_panel_actions.add_child(UiTheme.ink_label("Finished: %d" % finished, 13))
+
+
+## Talking to someone who gives tasks.
+func _open_dialogue(npc: Node2D) -> void:
+	if _active_panel == "character" and _pending_total() > 0:
+		_after_pending_decision(_open_dialogue.bind(npc))
+		return
+	_dialogue_npc = npc
+	var newly := Quests.on_talk(_character, str(npc.town))
+	_active_panel = "dialogue"
+	if not _panel_open:
+		_panel_open = true
+		_slide_panel(true)
+	_show_dialogue()
+	_quest_event(newly)
+	_active_panel = "dialogue"
+
+
+func _show_dialogue() -> void:
+	if _dialogue_npc == null:
+		return
+	var town := str(_dialogue_npc.town)
+	var info: Dictionary = GameData.npcs().get(town, {})
+	_active_panel = "dialogue"
+	_panel_title.text = str(info.get("name", "Villager"))
+	_panel_body.text = ""
+	_clear_panel_actions()
+	_panel_actions.add_child(UiTheme.ink_label("\"%s\"" % str(info.get("greeting", "Hello!")), 14))
+	var any := false
+	for quest_id in Quests.offers(_character, town):
+		any = true
+		var quest := Quests.definition(str(quest_id))
+		var state := Quests.status(_character, str(quest_id))
+		_panel_actions.add_child(UiTheme.ink_label(str(quest.get("title", quest_id)), 16))
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(0, 40)
+		if state == "available":
+			_panel_actions.add_child(UiTheme.ink_label("\"%s\"" % str(quest.get("offer", "")), 13))
+			_panel_actions.add_child(UiTheme.ink_label("Task: %s    Reward: %s" % [_task_line(quest), _reward_line(quest)], 12))
+			button.text = "Accept"
+			button.pressed.connect(_accept_quest.bind(str(quest_id)))
+			_panel_actions.add_child(button)
+		elif state == "ready":
+			_panel_actions.add_child(UiTheme.ink_label("\"%s\"" % str(quest.get("ready", "")), 13))
+			button.text = "Hand in"
+			button.pressed.connect(_hand_in_quest.bind(str(quest_id)))
+			_panel_actions.add_child(button)
+		else:
+			button.queue_free()
+			_panel_actions.add_child(UiTheme.ink_label("In progress: %s" % Quests.progress_text(_character, str(quest_id)), 13))
+	if not any:
+		_panel_actions.add_child(UiTheme.ink_label("Nothing for you today, but come back soon.", 13))
+	var bye := Button.new()
+	bye.text = "Goodbye"
+	bye.custom_minimum_size = Vector2(0, 40)
+	bye.pressed.connect(_close_panel)
+	_panel_actions.add_child(bye)
+
+
+func _task_line(quest: Dictionary) -> String:
+	var objective: Dictionary = quest.get("objective", {})
+	var count := int(objective.get("count", 1))
+	match str(objective.get("type", "")):
+		"kill":
+			return "defeat %d %s" % [count, "frost slimes" if str(objective.get("target", "")) == "frost" else "slimes"]
+		"collect":
+			var item: Dictionary = GameData.items().get(str(objective.get("item", "")), {})
+			return "bring %d x %s" % [count, str(item.get("name", "items"))]
+		"visit":
+			return "visit %s" % str(objective.get("island", "?"))
+		"talk":
+			return "talk to the person in %s" % str(objective.get("npc", "?"))
+	return "?"
+
+
+func _reward_line(quest: Dictionary) -> String:
+	var reward: Dictionary = quest.get("reward", {})
+	var parts: PackedStringArray = []
+	if int(reward.get("gold", 0)) > 0:
+		parts.append("%d coins" % int(reward["gold"]))
+	if int(reward.get("xp", 0)) > 0:
+		parts.append("%d XP" % int(reward["xp"]))
+	return ", ".join(parts)
+
+
+func _accept_quest(quest_id: String) -> void:
+	Quests.accept(_character, quest_id)
+	_toast("Task accepted: %s" % str(Quests.definition(quest_id).get("title", quest_id)))
+	_quest_event(Quests.on_visit(_character, str(_island.spec.get("name", ""))))
+	_show_dialogue()
+
+
+func _hand_in_quest(quest_id: String) -> void:
+	var quest := Quests.definition(quest_id)
+	var step_before := int(_character.get("ambition_step", 0))
+	var reward := Quests.turn_in(_character, quest_id)
+	if reward.is_empty():
+		return
+	for item_id in reward.get("items", {}):
+		Stats.add_item(_character, str(item_id), int(reward["items"][item_id]))
+	_toast("Task finished: %s" % str(quest.get("title", quest_id)))
+	_grant_rewards(int(reward.get("xp", 0)), int(reward.get("gold", 0)), _player.global_position + Vector2(0, -6))
+	if int(_character.get("ambition_step", 0)) > step_before:
+		var milestones: Array = GameData.ambition(str(_character.get("ambition", ""))).get("milestones", [])
+		if step_before < milestones.size():
+			_toast("Ambition: %s" % str(milestones[step_before]))
+	_update_objective()
+	_show_dialogue()
 
 
 func _coin_row(amount: int) -> Control:
@@ -1667,6 +1855,9 @@ func _process(delta: float) -> void:
 			_save_timer = 0.0
 			if _state_dirty:
 				_save_world_now()
+		if _active_panel == "dialogue" and (_dialogue_npc == null or not is_instance_valid(_dialogue_npc) or _dialogue_npc.global_position.distance_to(_player.global_position) > 130.0):
+			_dialogue_npc = null
+			_close_panel()
 		if _shop_open and _island.nearest_in_group("merchants", _player.global_position, 150.0) == null:
 			_shop_open = false
 			if _active_panel == "shop":
@@ -1744,8 +1935,10 @@ func _on_enemy_died(enemy: Node2D) -> void:
 	var rules := GameData.rules()
 	var gold_reward := randi_range(int(rules.get("slime_gold_min", 1)), int(rules.get("slime_gold_max", 3))) + int(enemy.gold_bonus)
 	var reward: int = enemy.xp_reward
-	_coop.broadcast_kill(reward, gold_reward)
+	var variant := str(enemy.variant)
+	_coop.broadcast_kill(reward, gold_reward, variant)
 	_grant_rewards(reward, gold_reward, enemy.global_position)
+	_quest_event(Quests.on_kill(_character, variant))
 
 
 ## Experience and coins for a slain enemy (also for the one who did not strike).

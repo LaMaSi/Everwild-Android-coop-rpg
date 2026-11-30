@@ -1,0 +1,23 @@
+{
+  "_note": "People who give tasks. The key is the name of the town they live in (see world_gen.gd). quests lists the quests they give (ambition quests only show up for characters with that ambition).",
+  "npcs": {
+    "Greenhaven": {
+      "name": "Mira the Herbalist",
+      "sprite": "long_hair",
+      "greeting": "Oh, hello! Mind the cabbages, they bruise easily.",
+      "quests": ["herbs_for_tea", "slime_trouble", "amb_knight_0", "amb_trader_0", "amb_curse_0"]
+    },
+    "Frostmere": {
+      "name": "Old Brun",
+      "sprite": "wizard",
+      "greeting": "Cold enough for you? It builds character. Mostly icicles, but still.",
+      "quests": ["frost_bites", "mushroom_stew", "amb_lore_0", "amb_wild_0"]
+    },
+    "Longmeadow": {
+      "name": "Captain Pell",
+      "sprite": "knight",
+      "greeting": "Longmeadow stands because I say so, and because of the fences.",
+      "quests": ["scout_frostmere", "tidy_the_meadow", "amb_lost_kin_0"]
+    }
+  }
+}

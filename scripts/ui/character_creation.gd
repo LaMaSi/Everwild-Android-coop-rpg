@@ -53,6 +53,7 @@ var _pickers: Dictionary = {}
 var _picker_status: Dictionary = {}
 var _count_labels: Dictionary = {}
 var _summary_labels: Dictionary = {}
+var _ambition_id := ""
 
 
 func _ready() -> void:
@@ -99,6 +100,7 @@ func _ready() -> void:
 	trait_row.add_child(_build_trait_panel("feat", "Feats"))
 	trait_row.add_child(_build_trait_panel("flaw", "Flaws"))
 	box.add_child(trait_row)
+	box.add_child(_build_ambitions())
 
 	_message = _label("", 14, Color(1.0, 0.6, 0.5))
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -345,6 +347,42 @@ func _build_attributes() -> Control:
 		var stat_info: Dictionary = info.get(stat, {})
 		box.add_child(_build_stat_row(stat, stat_info))
 	return panel
+
+
+## The personal ambition: one is chosen now, and it decides which personal tasks
+## people offer later.
+func _build_ambitions() -> Control:
+	var panel := UiTheme.parchment_panel()
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	panel.add_child(box)
+	var heading := UiTheme.ink_label("Ambition", 22)
+	heading.add_theme_font_override("font", UiTheme.title_font())
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(heading)
+	box.add_child(UiTheme.ornament(UiTheme.DIVIDER, 12))
+	box.add_child(UiTheme.ink_label("What does your character hope to achieve? Finish it, and you may choose another.", 13))
+	var group := ButtonGroup.new()
+	for entry in GameData.ambitions():
+		var button := Button.new()
+		button.toggle_mode = true
+		button.button_group = group
+		button.text = "%s\n%s" % [str(entry.get("name", "?")), str(entry.get("description", ""))]
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size = Vector2(0, 84)
+		button.add_theme_font_size_override("font_size", UiTheme.fs(13))
+		button.pressed.connect(_on_ambition_pressed.bind(str(entry.get("id", ""))))
+		box.add_child(button)
+		if _ambition_id == "":
+			_ambition_id = str(entry.get("id", ""))
+			button.button_pressed = true
+	return panel
+
+
+func _on_ambition_pressed(id: String) -> void:
+	_ambition_id = id
 
 
 func _build_stat_row(stat: String, info: Dictionary) -> Control:
@@ -713,6 +751,7 @@ func _show_review() -> void:
 	lines.append("")
 	lines.append("Feats: " + _trait_names("feat"))
 	lines.append("Flaws: " + _trait_names("flaw"))
+	lines.append("Ambition: " + str(GameData.ambition(_ambition_id).get("name", "(none)")))
 	lines.append("")
 	lines.append(
 		(
@@ -744,6 +783,8 @@ func _on_confirm_pressed() -> void:
 		"stats": _stats.duplicate(),
 		"feats": _selected.filter(func(id): return _entry(id).get("kind", "") == "feat"),
 		"flaws": _selected.filter(func(id): return _entry(id).get("kind", "") == "flaw"),
+		"ambition": _ambition_id,
+		"ambition_step": 0,
 	}
 	finished.emit(character)
 

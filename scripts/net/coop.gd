@@ -29,7 +29,7 @@ signal travel_answered(accepted: bool, option: Dictionary)
 ## The host took the proposal back.
 signal offer_cancelled
 signal damage_received(amount: int, direction: Vector2)
-signal kill_reward(xp: int, gold: int)
+signal kill_reward(xp: int, gold: int, variant: String)
 
 const GameData = preload("res://scripts/character/game_data.gd")
 const LanDiscovery = preload("res://scripts/net/lan_discovery.gd")
@@ -440,17 +440,17 @@ func cl_damage(amount: int, direction: Vector2) -> void:
 
 
 ## The host tells guests what a slain slime was worth (experience and coins are shared).
-func broadcast_kill(xp: int, gold: int) -> void:
+func broadcast_kill(xp: int, gold: int, variant: String) -> void:
 	if role != "host":
 		return
 	for id in _peers.keys():
-		rpc_id(int(id), "cl_kill", xp, gold)
+		rpc_id(int(id), "cl_kill", xp, gold, variant)
 
 
 @rpc("authority", "call_remote", "reliable")
-func cl_kill(xp: int, gold: int) -> void:
+func cl_kill(xp: int, gold: int, variant: String) -> void:
 	if role == "client":
-		kill_reward.emit(xp, gold)
+		kill_reward.emit(xp, gold, variant)
 
 
 # --- Travelling between islands ------------------------------------------------

@@ -1,0 +1,41 @@
+{
+  "_note": "Personal ambitions, chosen when a character is created. Each has a list of milestones; milestone N is reached by finishing a quest in data/quests.json with that ambition and step N. Finishing one never ends the game.",
+  "ambitions": [
+    {
+      "id": "knight",
+      "name": "Renowned Knight",
+      "description": "Earn a name worth singing about, and keep the meadows free of bouncing nuisances.",
+      "milestones": ["Earn the town's trust", "Face a fierce beast", "Receive a title"]
+    },
+    {
+      "id": "trader",
+      "name": "Travelling Trader",
+      "description": "Turn a handful of coins into a fortune, one fair deal at a time.",
+      "milestones": ["Make a first profit", "Open a stall", "Own a wagon"]
+    },
+    {
+      "id": "lost_kin",
+      "name": "Find Lost Kin",
+      "description": "Someone dear sailed off years ago. Somewhere across the islands there are clues.",
+      "milestones": ["Find a first clue", "Follow the trail", "Bring them home"]
+    },
+    {
+      "id": "curse",
+      "name": "Break a Curse",
+      "description": "An old curse clings to you like a bad smell. There must be a way to lift it.",
+      "milestones": ["Learn what it is", "Find the cure", "Lift the curse"]
+    },
+    {
+      "id": "lore",
+      "name": "Hidden Lore",
+      "description": "The old tomes whisper about the Everwild. You mean to read every one of them.",
+      "milestones": ["Follow the rumours", "Find the first tome", "Understand the Everwild"]
+    },
+    {
+      "id": "wild",
+      "name": "Answer the Wild",
+      "description": "Something stirs under your skin when the moon is bright. Better to learn what it is.",
+      "milestones": ["Restless nights", "Meet the wild", "Make peace with it"]
+    }
+  ]
+}

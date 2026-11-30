@@ -21,6 +21,8 @@ const LocationScript = preload("res://scripts/world/location.gd")
 const SlimeScript = preload("res://scripts/world/slime.gd")
 const PlantScript = preload("res://scripts/world/plant.gd")
 const MerchantScript = preload("res://scripts/world/merchant_camp.gd")
+const NpcScript = preload("res://scripts/world/npc.gd")
+const GameData = preload("res://scripts/character/game_data.gd")
 ## How long (in real seconds) things stay gone before they come back. 0 = never.
 const SLIME_RESPAWN := 1200.0
 const PLANT_RESPAWN := 600.0
@@ -463,7 +465,22 @@ func _place_locations() -> void:
 			_entities.add_child(location)
 			_reserved.append(tile)
 			_location_tiles.append(tile)
+			if location.kind == "town":
+				_place_town_npc(location)
 			break
+
+
+## The person who gives tasks stands in front of the town.
+func _place_town_npc(location: Node2D) -> void:
+	var info: Dictionary = GameData.npcs().get(location.display_name, {})
+	if info.is_empty():
+		return
+	var npc = NpcScript.new()
+	npc.town = location.display_name
+	npc.display_name = str(info.get("name", "Villager"))
+	npc.sprite_id = str(info.get("sprite", "adventurer"))
+	npc.position = _snap(location.position + Vector2(0, 26))
+	_entities.add_child(npc)
 
 
 ## True if the thing with this id was removed and has not come back yet.

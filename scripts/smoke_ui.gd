@@ -13,6 +13,8 @@ const DiscoveryScript = preload("res://scripts/net/lan_discovery.gd")
 const CoopScript = preload("res://scripts/net/coop.gd")
 const RemotePlayerScript = preload("res://scripts/net/remote_player.gd")
 const NetSlimeScript = preload("res://scripts/net/net_slime.gd")
+const GameData = preload("res://scripts/character/game_data.gd")
+const Quests = preload("res://scripts/character/quests.gd")
 
 
 func _ready() -> void:
@@ -89,6 +91,28 @@ func _ready() -> void:
 	puppet.take_damage(1, Vector2.RIGHT)
 	await get_tree().process_frame
 	puppet.pop()
+	var quest_problems: PackedStringArray = []
+	var all_quests := GameData.quests()
+	for quest_id in all_quests:
+		var quest: Dictionary = all_quests[quest_id]
+		if not GameData.npcs().has(str(quest.get("giver", ""))):
+			quest_problems.append("%s has no giver" % quest_id)
+		if quest.has("ambition") and GameData.ambition(str(quest["ambition"])).is_empty():
+			quest_problems.append("%s has an unknown ambition" % quest_id)
+		var objective: Dictionary = quest.get("objective", {})
+		if str(objective.get("type", "")) == "collect" and not GameData.items().has(str(objective.get("item", ""))):
+			quest_problems.append("%s wants an unknown item" % quest_id)
+	var tester := {"ambition": "knight", "ambition_step": 0, "items": {}, "quests": {}}
+	Quests.accept(tester, "amb_knight_0")
+	for i in 5:
+		Quests.on_kill(tester, "green")
+	var reward := Quests.turn_in(tester, "amb_knight_0")
+	if reward.is_empty() or int(tester["ambition_step"]) != 1 or Quests.status(tester, "amb_knight_0") != "done":
+		quest_problems.append("the quest flow did not work")
+	print("SMOKE_QUESTS problems=%s" % str(quest_problems))
+	if not quest_problems.is_empty():
+		get_tree().quit(1)
+		return
 	print("SMOKE_NET ok=%s" % str(net_ok))
 	if not net_ok:
 		get_tree().quit(1)

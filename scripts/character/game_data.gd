@@ -88,3 +88,35 @@ static func shops() -> Dictionary:
 	if data is Dictionary and data.has("shops"):
 		return data["shops"]
 	return {}
+
+
+## The personal ambitions from data/ambitions.json (a list).
+static func ambitions() -> Array:
+	var data = load_json("res://data/ambitions.json")
+	if data is Dictionary and data.has("ambitions"):
+		return data["ambitions"]
+	return []
+
+
+## One ambition by id ({} if unknown).
+static func ambition(id: String) -> Dictionary:
+	for entry in ambitions():
+		if str(entry.get("id", "")) == id:
+			return entry
+	return {}
+
+
+## The people who give tasks, by the town they live in.
+static func npcs() -> Dictionary:
+	var data = load_json("res://data/npcs.json")
+	if data is Dictionary and data.has("npcs"):
+		return data["npcs"]
+	return {}
+
+
+## All quests from data/quests.json, by id.
+static func quests() -> Dictionary:
+	var data = load_json("res://data/quests.json")
+	if data is Dictionary and data.has("quests"):
+		return data["quests"]
+	return {}

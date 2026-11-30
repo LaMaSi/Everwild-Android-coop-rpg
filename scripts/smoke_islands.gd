@@ -5,6 +5,7 @@ extends Node
 
 const IslandScript = preload("res://scripts/world/island.gd")
 const WorldGen = preload("res://scripts/world/world_gen.gd")
+const GameData = preload("res://scripts/character/game_data.gd")
 
 
 func _ready() -> void:
@@ -30,6 +31,16 @@ func _ready() -> void:
 				problems.append("exit %d was not placed" % int(exit_info["id"]))
 			elif not island.is_reachable(start, gate):
 				problems.append("exit %d is not reachable" % int(exit_info["id"]))
+		var expected_people := 0
+		for entry in spec["locations"]:
+			if str(entry[0]) == "town" and GameData.npcs().has(str(entry[1])):
+				expected_people += 1
+		var found_people := 0
+		for person in get_tree().get_nodes_in_group("npcs"):
+			if island.is_ancestor_of(person):
+				found_people += 1
+		if found_people != expected_people:
+			problems.append("expected %d task givers, found %d" % [expected_people, found_people])
 		if island.merchant_tile.x < 0:
 			problems.append("the merchant was not placed")
 		var places: Array = island.location_tiles()

@@ -87,3 +87,9 @@ mechanics (6) need the combat, items and dungeon to exist before they can be des
 - Trees chopped and plants picked by either player now happen on both phones (the host keeps the saved state).
 - The other player's weapon is shown in their hand and their swing is animated (no damage; the real hit happens on their phone).
 - The guest's phone remembers the last host's code.
+
+## v0.25: ambitions and tasks from NPCs (unverified)
+- Character creation: choose one personal ambition (data/ambitions.json). Shown on the Status panel.
+- A task giver stands in front of each town (data/npcs.json). Interact to talk; accept tasks, see them in the Quests panel and under the coin counter, hand them in for coins and XP.
+- Task types: kill (slimes, frost slimes), collect, visit, talk. Ambition tasks appear only for matching characters and move the ambition forward (only step one exists so far).
+- Tasks are personal (stored on the character); kills in co-op count for both players.
