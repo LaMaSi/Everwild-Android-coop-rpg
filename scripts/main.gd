@@ -20,6 +20,7 @@ const GameData = preload("res://scripts/character/game_data.gd")
 const Store = preload("res://scripts/character/character_store.gd")
 const WorldStore = preload("res://scripts/world/world_store.gd")
 const SessionStore = preload("res://scripts/character/session_store.gd")
+const Stats = preload("res://scripts/character/character_stats.gd")
 const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 
 const WORLD_ZOOM := 1.0
@@ -56,6 +57,10 @@ var _player: CharacterBody2D
 var _panel: PanelContainer
 var _panel_title: Label
 var _panel_body: Label
+var _panel_actions: VBoxContainer
+var _life_row: Control
+var _level_label: Label
+var _death_screen: ColorRect
 var _active_panel := ""
 var _toast_label: Label
 var _toast_token := 0
@@ -116,6 +121,7 @@ func _start_game(record: Dictionary, character: Dictionary) -> void:
 	column.add_child(_build_menu_strip())
 	column.add_child(_build_controls_panel())
 	_build_loading_screen()
+	_build_death_screen()
 	_enter_island(0, -1)
 
 
@@ -143,6 +149,7 @@ func _open_menu(in_game: bool) -> void:
 			_player.move_input = Vector2.ZERO
 	_menu = MainMenuScript.new()
 	_menu.in_game = in_game
+	_menu.current_world = _world_record
 	_menu.closed.connect(_close_menu)
 	_menu.host_chosen.connect(_on_host_chosen)
 	add_child(_menu)
@@ -183,6 +190,11 @@ func _build_world_area() -> Control:
 
 	_player = PlayerScript.new()
 	_player.setup(str(_character.get("sprite_id", "adventurer")))
+	var weapon := Stats.equipped_weapon(_character)
+	_player.set_weapon(weapon, Stats.weapon_damage(_character, weapon))
+	_player.set_health_values(Stats.max_life(_character))
+	_player.health_changed.connect(_on_health_changed)
+	_player.died.connect(_on_player_died)
 
 	_camera = Camera2D.new()
 	_camera.zoom = Vector2(WORLD_ZOOM, WORLD_ZOOM)
@@ -227,8 +239,16 @@ func _build_panel(parent: Control) -> void:
 	box.add_child(UiTheme.ornament(UiTheme.DIVIDER, 12))
 
 	_panel_body = UiTheme.ink_label("", 16)
-	_panel_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_panel_body)
+
+	# Extra controls for a panel (the character sheet's attribute rows).
+	_panel_actions = VBoxContainer.new()
+	_panel_actions.add_theme_constant_override("separation", 4)
+	box.add_child(_panel_actions)
+
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(spacer)
 
 	var close := Button.new()
 	close.text = "Close"
@@ -266,12 +286,18 @@ func _build_vitals_strip() -> Control:
 	row.add_theme_constant_override("separation", 14)
 	margin.add_child(row)
 
-	# Placeholder formulas until the stat rules are designed.
-	var stats: Dictionary = _character.get("stats", {})
-	var max_life: int = 20 + 5 * int(stats.get("constitution", 1))
-	var max_mana: int = 10 + 5 * int(stats.get("intelligence", 1))
-	row.add_child(_make_bar("LP", Color(0.8, 0.2, 0.25), max_life, max_life))
+	_level_label = Label.new()
+	_level_label.add_theme_font_size_override("font_size", 13)
+	_level_label.add_theme_color_override("font_color", UiTheme.GOLD)
+	row.add_child(_level_label)
+
+	var max_life: int = Stats.max_life(_character)
+	var max_mana: int = Stats.max_mana(_character)
+	_life_row = _make_bar("LP", Color(0.8, 0.2, 0.25), max_life, max_life)
+	row.add_child(_life_row)
 	row.add_child(_make_bar("MP", Color(0.25, 0.4, 0.9), max_mana, max_mana))
+	_update_level_label()
+	_update_life_bar()
 	return strip
 
 
@@ -303,6 +329,8 @@ func _make_bar(label_text: String, color: Color, current: int, maximum: int) -> 
 	value_label.text = "%d/%d" % [current, maximum]
 	value_label.add_theme_font_size_override("font_size", 12)
 	row.add_child(value_label)
+	row.set_meta("bar", bar)
+	row.set_meta("value_label", value_label)
 	return row
 
 
@@ -378,14 +406,19 @@ func _on_dpad_direction(direction: Vector2) -> void:
 
 
 func _on_action_pressed(kind: String) -> void:
-	if kind == "interact" and _island != null and not _traveling:
-		var place: Node2D = _island.nearest_location(_player.global_position, 90.0)
-		if place != null:
-			_toast("%s: %s (not implemented yet)" % [place.kind_label(), place.display_name])
-		else:
-			_toast("Nothing to interact with here")
+	if _player == null or _traveling:
 		return
-	_toast("%s (not implemented yet)" % ACTION_NAMES.get(kind, kind))
+	match kind:
+		"attack":
+			_player.attack()
+		"interact":
+			var place: Node2D = _island.nearest_location(_player.global_position, 90.0)
+			if place != null:
+				_toast("%s: %s (not implemented yet)" % [place.kind_label(), place.display_name])
+			else:
+				_toast("Nothing to interact with here")
+		_:
+			_toast("%s (not implemented yet)" % ACTION_NAMES.get(kind, kind))
 
 
 func _toast(text: String) -> void:
@@ -403,9 +436,9 @@ func _toggle_panel(panel_id: String) -> void:
 		_close_panel()
 		return
 	_active_panel = panel_id
+	_clear_panel_actions()
 	if panel_id == "character":
-		_panel_title.text = "Character sheet"
-		_panel_body.text = _character_text()
+		_show_sheet()
 	elif panel_id == "map":
 		_panel_title.text = "World map"
 		_panel_body.text = _map_text()
@@ -420,14 +453,22 @@ func _close_panel() -> void:
 	_panel.visible = false
 
 
+func _clear_panel_actions() -> void:
+	for child in _panel_actions.get_children():
+		_panel_actions.remove_child(child)
+		child.queue_free()
+
+
 func _character_text() -> String:
 	var lines: PackedStringArray = []
 	lines.append("Name: %s" % str(_character.get("name", "?")))
-	lines.append("")
-	lines.append("Stats")
-	var stats: Dictionary = _character.get("stats", {})
-	for stat in stats:
-		lines.append("  %s: %d" % [str(stat).capitalize(), int(stats[stat])])
+	var current_level := Stats.level(_character)
+	if Stats.is_max_level(_character):
+		lines.append("Level %d (maximum)" % current_level)
+	else:
+		lines.append("Level %d    XP %d / %d" % [current_level, Stats.xp(_character), Stats.xp_needed(current_level)])
+	lines.append("Life %d / %d" % [_player.health, _player.max_health])
+	lines.append("Weapon: %s (damage %d)" % [str(Stats.equipped_weapon(_character).get("name", "none")), _player.attack_damage])
 	lines.append("")
 	var chosen: Array = []
 	chosen.append_array(_character.get("feats", []))
@@ -445,6 +486,49 @@ func _character_text() -> String:
 	lines.append("")
 	lines.append(GameData.build_label())
 	return "\n".join(lines)
+
+
+## The character sheet: details as text, then the attributes. With unspent
+## points (earned by levelling up) each attribute gets a "+" button.
+func _show_sheet() -> void:
+	_panel_title.text = "Character sheet"
+	_panel_body.text = _character_text()
+	_clear_panel_actions()
+	var points := Stats.unspent_points(_character)
+	var heading := "Attributes"
+	if points > 0:
+		heading += "   (%d point%s to spend)" % [points, "" if points == 1 else "s"]
+	var heading_label := UiTheme.ink_label(heading, 18)
+	_panel_actions.add_child(heading_label)
+	var rules := GameData.rules()
+	var info: Dictionary = rules.get("stat_info", {})
+	var cap := int(rules.get("stat_cap", 10))
+	for stat in rules.get("stats", []):
+		var row := HBoxContainer.new()
+		var stat_info: Dictionary = info.get(stat, {})
+		var name_label := UiTheme.ink_label(str(stat_info.get("name", str(stat).capitalize())), 16)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name_label)
+		row.add_child(UiTheme.ink_label(str(Stats.attribute(_character, str(stat))), 16, false))
+		if points > 0 and Stats.attribute(_character, str(stat)) < cap:
+			var plus := Button.new()
+			plus.text = "+"
+			plus.custom_minimum_size = Vector2(44, 36)
+			plus.pressed.connect(_spend_point.bind(str(stat)))
+			row.add_child(plus)
+		_panel_actions.add_child(row)
+
+
+func _spend_point(stat: String) -> void:
+	if not Stats.spend_point(_character, stat):
+		return
+	Store.save_character(_character)
+	if stat == "constitution":
+		_player.set_health_values(Stats.max_life(_character), _player.health)
+	if stat == "strength":
+		var weapon := Stats.equipped_weapon(_character)
+		_player.set_weapon(weapon, Stats.weapon_damage(_character, weapon))
+	_show_sheet()
 
 
 # --- Islands and travel ----------------------------------------------------
@@ -467,6 +551,7 @@ func _enter_island(island_id: int, exit_id: int) -> void:
 	_viewport.add_child(_island)
 	_island.generate()
 	_island.exit_entered.connect(_on_exit_entered)
+	_island.enemy_died.connect(_on_enemy_died)
 	_island.add_entity(_player)
 	_player.position = _island.spawn_for_exit(exit_id)
 	_player.velocity = Vector2.ZERO
@@ -558,7 +643,7 @@ func _process(delta: float) -> void:
 		return
 	_debug_timer = 0.0
 	_debug_label.text = (
-		"FPS %d | island %s %dx%d | gen %d ms | props %d | nodes %d"
+		"FPS %d | island %s %dx%d | gen %d ms | props %d | slimes %d | nodes %d"
 		% [
 			int(Performance.get_monitor(Performance.TIME_FPS)),
 			str(_island.spec["name"]),
@@ -566,6 +651,80 @@ func _process(delta: float) -> void:
 			_island.rows,
 			_island.gen_ms,
 			_island.prop_count,
+			get_tree().get_nodes_in_group("enemies").size(),
 			int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		]
 	)
+
+
+# --- Combat results: life, death, experience ---------------------------------
+
+
+func _on_health_changed(_current: int, _maximum: int) -> void:
+	_update_life_bar()
+
+
+func _update_life_bar() -> void:
+	if _life_row == null or _player == null:
+		return
+	var bar: ProgressBar = _life_row.get_meta("bar")
+	var value_label: Label = _life_row.get_meta("value_label")
+	bar.max_value = _player.max_health
+	bar.value = _player.health
+	value_label.text = "%d/%d" % [_player.health, _player.max_health]
+
+
+func _update_level_label() -> void:
+	if _level_label != null:
+		_level_label.text = "Lv %d" % Stats.level(_character)
+
+
+func _on_enemy_died(enemy: Node2D) -> void:
+	var reward: int = enemy.xp_reward
+	var levels := Stats.add_xp(_character, reward)
+	if levels > 0:
+		# Levelling up raises maximum life and heals fully.
+		_player.set_health_values(Stats.max_life(_character))
+		_toast("Level up! You are level %d" % Stats.level(_character))
+		_update_level_label()
+	else:
+		_toast("+%d XP" % reward)
+	Store.save_character(_character)
+
+
+func _build_death_screen() -> void:
+	_death_screen = ColorRect.new()
+	_death_screen.color = Color(0.25, 0.02, 0.02, 0.8)
+	_death_screen.visible = false
+	_death_screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	_game_root.add_child(_death_screen)
+	_death_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 20)
+	_death_screen.add_child(box)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 40)
+	var title := Label.new()
+	title.text = "You died"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_font_override("font", UiTheme.title_font())
+	box.add_child(title)
+	var button := Button.new()
+	button.text = "Get up again"
+	button.custom_minimum_size = Vector2(0, 60)
+	UiTheme.make_primary(button)
+	button.pressed.connect(_on_respawn_pressed)
+	box.add_child(button)
+
+
+func _on_player_died() -> void:
+	_player.move_input = Vector2.ZERO
+	_death_screen.visible = true
+
+
+func _on_respawn_pressed() -> void:
+	_death_screen.visible = false
+	_player.respawn()
+	_player.position = _island.spawn_for_exit(-1)
+	_camera.force_update_scroll()

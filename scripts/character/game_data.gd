@@ -32,11 +32,19 @@ static func feats_and_flaws() -> Array:
 	return []
 
 
-## "Build 12 (a1b2c3d)" on cloud builds; "development build" when run from source.
+## "Version 0.12 (a1b2c3d)" on cloud builds; "development build" when run from source.
 static func build_label() -> String:
 	if not FileAccess.file_exists("res://data/build_info.json"):
 		return "development build"
 	var info = load_json("res://data/build_info.json")
 	if info is Dictionary:
-		return "Build %d (%s)" % [int(info.get("build", 0)), str(info.get("commit", "?"))]
+		return "Version 0.%d (%s)" % [int(info.get("build", 0)), str(info.get("commit", "?"))]
 	return "unknown build"
+
+
+## All weapons from data/weapons.json, by id.
+static func weapons() -> Dictionary:
+	var data = load_json("res://data/weapons.json")
+	if data is Dictionary and data.has("weapons"):
+		return data["weapons"]
+	return {}

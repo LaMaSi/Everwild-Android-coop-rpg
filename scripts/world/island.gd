@@ -7,11 +7,13 @@ extends Node2D
 ## travelling to another island frees this one.
 
 signal exit_entered(info: Dictionary)
+signal enemy_died(enemy: Node2D)
 
 const BiomesScript = preload("res://scripts/world/biomes.gd")
 const PropScript = preload("res://scripts/world/prop.gd")
 const GateScript = preload("res://scripts/world/exit_gate.gd")
 const LocationScript = preload("res://scripts/world/location.gd")
+const SlimeScript = preload("res://scripts/world/slime.gd")
 
 const TILE := 32
 const WATER := 0
@@ -28,6 +30,7 @@ var cols := 0
 var rows := 0
 var gen_ms := 0
 var prop_count := 0
+var enemy_count := 0
 
 var _grid := PackedByteArray()
 var _rng := RandomNumberGenerator.new()
@@ -67,6 +70,7 @@ func generate() -> void:
 	_place_exits()
 	_place_locations()
 	_scatter_props()
+	_place_enemies()
 	gen_ms = Time.get_ticks_msec() - started
 
 
@@ -418,3 +422,28 @@ func _scatter_props() -> void:
 			prop.position = Vector2((x + 0.5) * TILE, (y + 1) * TILE - 4) + jitter
 			_entities.add_child(prop)
 			prop_count += 1
+
+
+## Scatters slimes over the island, well away from the start, the exits and the
+## locations (so arriving is always safe).
+func _place_enemies() -> void:
+	var wanted := maxi(3, int(float(cols * rows) / 700.0))
+	var placed := 0
+	for attempt in wanted * 40:
+		if placed >= wanted:
+			break
+		var x := _rng.randi_range(4, cols - 5)
+		var y := _rng.randi_range(4, rows - 5)
+		var tile := Vector2i(x, y)
+		if _kind(x, y) != GROUND or not _interior(x, y, 1) or _near_reserved(tile, 10.0):
+			continue
+		var slime = SlimeScript.new()
+		slime.position = tile_center(tile)
+		slime.died.connect(_on_enemy_died)
+		_entities.add_child(slime)
+		placed += 1
+	enemy_count = placed
+
+
+func _on_enemy_died(enemy: Node2D) -> void:
+	enemy_died.emit(enemy)

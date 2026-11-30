@@ -18,8 +18,11 @@ const CharacterStore = preload("res://scripts/character/character_store.gd")
 const WorldStore = preload("res://scripts/world/world_store.gd")
 const SPRITE_DIR := "res://assets/sprites/"
 
-## True when opened from inside a game (shows "Back to game").
+## True when opened from inside a game: the menu then starts with "Change
+## character", "Return to menu" and "Back to game".
 var in_game := false
+## The world being played when opened from inside a game.
+var current_world: Dictionary = {}
 
 var _mode := ""
 var _world: Dictionary = {}
@@ -55,7 +58,10 @@ func _ready() -> void:
 	_content.add_theme_constant_override("separation", 12)
 	margin.add_child(_content)
 
-	_show_root()
+	if in_game:
+		_show_root()
+	else:
+		_show_main()
 
 
 # --- Helpers ---------------------------------------------------------------
@@ -111,17 +117,29 @@ func _error(text: String) -> void:
 # --- Pages -----------------------------------------------------------------
 
 
+## The in-game menu.
 func _show_root() -> void:
 	_clear()
 	_mode = ""
 	_title("Menu")
+	_text("World: %s" % str(current_world.get("name", "?")))
+	_button("Change character", _start_flow.bind("change"))
+	_button("Return to menu", _show_main)
+	_button("Back to game", closed.emit)
+
+
+## The main menu: host or join a world.
+func _show_main() -> void:
+	_clear()
+	_mode = ""
+	_title("Main menu")
 	_button("Host world", _start_flow.bind("host"))
 	_button("Join world", _start_flow.bind("join"))
 	var later := _button("Reputation", Callable())
 	later.disabled = true
 	_text("More things (reputation, settings) will appear here later.")
 	if in_game:
-		_button("Back to game", closed.emit)
+		_button("Back", _show_root)
 
 
 func _start_flow(mode: String) -> void:
@@ -143,7 +161,7 @@ func _show_worlds() -> void:
 	for world in worlds:
 		_button(str(world.get("name", "Unnamed world")), _choose_world.bind(world))
 	_button("New world", _show_new_world, true)
-	_button("Back", _show_root)
+	_button("Back", _show_main)
 
 
 func _show_new_world() -> void:
@@ -178,6 +196,8 @@ func _show_characters() -> void:
 	_title("Choose your character")
 	if _mode == "host":
 		_text("World: %s" % str(_world.get("name", "?")))
+	elif _mode == "change":
+		_text("Switch to another character in %s." % str(current_world.get("name", "this world")))
 	else:
 		_text("Pick the character you will join with.")
 	var characters := CharacterStore.list_characters()
@@ -195,12 +215,19 @@ func _show_characters() -> void:
 			button.icon = load(icon_path)
 			button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_button("New character", _start_creation, true)
-	_button("Back", _show_worlds if _mode == "host" else _show_root)
+	var back_page := _show_main
+	if _mode == "host":
+		back_page = _show_worlds
+	elif _mode == "change":
+		back_page = _show_root
+	_button("Back", back_page)
 
 
 func _choose_character(character: Dictionary) -> void:
 	if _mode == "host":
 		host_chosen.emit(_world, character)
+	elif _mode == "change":
+		host_chosen.emit(current_world, character)
 	else:
 		_show_join_pending(character)
 

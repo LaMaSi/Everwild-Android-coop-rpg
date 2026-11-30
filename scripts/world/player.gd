@@ -1,18 +1,40 @@
 extends CharacterBody2D
 ## A player character. Origin is at the character's feet.
 ##
-## Movement is driven by `move_input` (a "move command"); this script does not
-## know where the command comes from (touch, keyboard, or later the network).
+## Movement is driven by `move_input` and attacks by `attack()` (commands); this
+## script does not know where they come from (touch, keyboard, or later the
+## network). Life, damage taken, knockback and the weapon swing live here.
 
+signal health_changed(current: int, maximum: int)
+signal died
+
+const FloatingText = preload("res://scripts/world/floating_text.gd")
 const SPEED := 140.0
 const SPRITE_DIR := "res://assets/sprites/"
+const WEAPON_DIR := "res://assets/weapons/"
 const BASE_OFFSET_Y := -14.0
+const HIT_INVULNERABLE_TIME := 0.8
 
 var move_input := Vector2.ZERO
+var facing := Vector2.DOWN
+var health := 20
+var max_health := 20
+var is_dead := false
+## The equipped weapon (an entry of data/weapons.json) and the damage of one hit.
+var weapon: Dictionary = {}
+var attack_damage := 3
 
 var _sprite: Sprite2D
+var _weapon_node: Node2D
+var _weapon_sprite: Sprite2D
 var _anim_time := 0.0
 var _was_moving := false
+var _attack_cooldown := 0.0
+var _swinging := 0.0
+var _invulnerable := 0.0
+var _flash := 0.0
+var _knockback := Vector2.ZERO
+var _knockback_time := 0.0
 
 
 func _init() -> void:
@@ -27,6 +49,16 @@ func setup(sprite_id: String) -> void:
 	_sprite.offset = Vector2(0, BASE_OFFSET_Y)
 	add_child(_sprite)
 
+	_weapon_node = Node2D.new()
+	_weapon_node.position = Vector2(0, -10)
+	_weapon_node.visible = false
+	_weapon_node.z_index = 5
+	_weapon_sprite = Sprite2D.new()
+	_weapon_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_weapon_sprite.offset = Vector2(0, -16)
+	_weapon_node.add_child(_weapon_sprite)
+	add_child(_weapon_node)
+
 	var shape := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
 	rect.size = Vector2(14, 8)
@@ -35,16 +67,102 @@ func setup(sprite_id: String) -> void:
 	add_child(shape)
 
 
-func _physics_process(_delta: float) -> void:
+## Equips a weapon (an entry of data/weapons.json) and sets the damage of a hit.
+func set_weapon(new_weapon: Dictionary, damage: int) -> void:
+	weapon = new_weapon
+	attack_damage = damage
+	var path := WEAPON_DIR + str(new_weapon.get("sprite", "short_sword")) + ".png"
+	if _weapon_sprite != null and ResourceLoader.exists(path):
+		_weapon_sprite.texture = load(path)
+
+
+func set_health_values(maximum: int, current: int = -1) -> void:
+	max_health = maximum
+	health = maximum if current < 0 else clampi(current, 0, maximum)
+	health_changed.emit(health, max_health)
+
+
+## Brings the player back after dying, with full life and a moment of safety.
+func respawn() -> void:
+	is_dead = false
+	health = max_health
+	_invulnerable = 1.5
+	_knockback = Vector2.ZERO
+	health_changed.emit(health, max_health)
+
+
+func take_damage(amount: int, from_direction: Vector2) -> void:
+	if is_dead or _invulnerable > 0.0:
+		return
+	health = maxi(0, health - amount)
+	health_changed.emit(health, max_health)
+	FloatingText.spawn(get_parent(), global_position + Vector2(0, -34), "-%d" % amount, Color(1.0, 0.4, 0.4))
+	_flash = 0.15
+	_invulnerable = HIT_INVULNERABLE_TIME
+	_knockback = from_direction.normalized() * 180.0
+	_knockback_time = 0.15
+	if health <= 0:
+		is_dead = true
+		_weapon_node.visible = false
+		died.emit()
+
+
+## Swings the equipped weapon in the direction the player faces.
+func attack() -> void:
+	if is_dead or _attack_cooldown > 0.0 or weapon.is_empty():
+		return
+	var swing_time := float(weapon.get("swing_time", 0.18))
+	_attack_cooldown = float(weapon.get("cooldown", 0.45))
+	_swinging = swing_time
+	var arc := deg_to_rad(float(weapon.get("arc_degrees", 110.0)))
+	var angle := facing.angle()
+	_weapon_node.rotation = angle - arc * 0.5 + PI * 0.5
+	_weapon_node.visible = true
+	var tween := create_tween()
+	tween.tween_property(_weapon_node, "rotation", angle + arc * 0.5 + PI * 0.5, swing_time)
+	tween.tween_callback(func(): _weapon_node.visible = false)
+	get_tree().create_timer(swing_time * 0.5).timeout.connect(_apply_hits.bind(angle, arc))
+
+
+## Damages every enemy inside the swing's arc and reach.
+func _apply_hits(angle: float, arc: float) -> void:
+	if is_dead:
+		return
+	var reach := float(weapon.get("reach", 34.0))
+	var origin := global_position + Vector2(0, -10)
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		var to_enemy: Vector2 = enemy.global_position + Vector2(0, -8) - origin
+		if to_enemy.length() > reach + 10.0:
+			continue
+		if absf(angle_difference(angle, to_enemy.angle())) <= arc * 0.5 + 0.2:
+			enemy.take_damage(attack_damage, to_enemy.normalized())
+
+
+func _physics_process(delta: float) -> void:
+	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
+	_swinging = maxf(0.0, _swinging - delta)
+	_invulnerable = maxf(0.0, _invulnerable - delta)
+	_flash = maxf(0.0, _flash - delta)
+	if is_dead:
+		velocity = Vector2.ZERO
+		return
 	var direction := move_input + _keyboard_direction()
-	velocity = direction.limit_length(1.0) * SPEED
+	if direction.length() > 0.1:
+		facing = direction.normalized()
+	if _knockback_time > 0.0:
+		_knockback_time -= delta
+		velocity = _knockback
+	else:
+		var speed := SPEED * (0.6 if _swinging > 0.0 else 1.0)
+		velocity = direction.limit_length(1.0) * speed
 	move_and_slide()
 
 
+@warning_ignore("integer_division")
 func _process(delta: float) -> void:
 	if _sprite == null:
 		return
-	var moving := velocity.length() > 1.0
+	var moving := velocity.length() > 1.0 and _knockback_time <= 0.0
 	if moving != _was_moving:
 		_was_moving = moving
 		_anim_time = 0.0
@@ -62,8 +180,15 @@ func _process(delta: float) -> void:
 		offset.y += 1.0 * breath
 	_sprite.offset = offset
 
-	if absf(velocity.x) > 1.0:
+	if absf(velocity.x) > 1.0 and _knockback_time <= 0.0:
 		_sprite.flip_h = velocity.x < 0.0
+
+	var tint := Color.WHITE
+	if _flash > 0.0:
+		tint = Color(1.0, 0.45, 0.45)
+	if _invulnerable > 0.0 and (Time.get_ticks_msec() / 80) % 2 == 0:
+		tint.a = 0.45
+	_sprite.modulate = tint
 
 
 func _keyboard_direction() -> Vector2:
@@ -77,4 +202,6 @@ func _keyboard_direction() -> Vector2:
 		v.y -= 1.0
 	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
 		v.y += 1.0
+	if Input.is_physical_key_pressed(KEY_SPACE):
+		attack()
 	return v

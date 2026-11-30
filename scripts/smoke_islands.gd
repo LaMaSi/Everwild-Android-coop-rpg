@@ -30,8 +30,8 @@ func _ready() -> void:
 			if not island.is_reachable(start, tile):
 				problems.append("a location is not reachable")
 		print(
-			"SMOKE island %s %dx%d gen=%d ms props=%d problems=%s"
-			% [spec["name"], island.cols, island.rows, island.gen_ms, island.prop_count, str(problems)]
+			"SMOKE island %s %dx%d gen=%d ms props=%d slimes=%d problems=%s"
+			% [spec["name"], island.cols, island.rows, island.gen_ms, island.prop_count, island.enemy_count, str(problems)]
 		)
 		if not problems.is_empty():
 			failures += 1

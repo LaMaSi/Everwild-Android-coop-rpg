@@ -1,0 +1,200 @@
+extends CharacterBody2D
+## The slime: the first basic enemy.
+##
+## It wanders in small hops. When a player comes close it squashes down (a
+## warning), then jumps at them; being hit by the jump costs life. After the
+## jump it rests for a moment. Slimes far from every player sleep, so a large
+## island does not cost more to run.
+##
+## States: idle, wander, windup (warning), jump (the attack), recover, hurt.
+## Origin is at the slime's feet.
+
+signal died(enemy: Node2D)
+
+const FloatingText = preload("res://scripts/world/floating_text.gd")
+const SPRITE_PATH := "res://assets/sprites/slime.png"
+const ACTIVE_RADIUS := 480.0
+const WINDUP_TIME := 0.45
+const JUMP_TIME := 0.35
+const JUMP_SPEED := 170.0
+const RECOVER_TIME := 0.7
+const WANDER_SPEED := 55.0
+
+var max_health := 6
+var health := 6
+var contact_damage := 2
+var xp_reward := 7
+var detect_radius := 150.0
+
+var _state := "idle"
+var _state_time := 0.0
+var _hop_dir := Vector2.ZERO
+var _hit_done := false
+var _knockback := Vector2.ZERO
+var _sprite: Sprite2D
+var _shape: CollisionShape2D
+var _target: Node2D = null
+var _check_counter := 0
+var _active := false
+var _idle_delay := 2.0
+var _rng := RandomNumberGenerator.new()
+
+
+func _init() -> void:
+	# Slimes are on layer 2 and collide with layer 1 (the world and players), so
+	# they are blocked by walls and by the player but do not push each other.
+	collision_layer = 2
+	collision_mask = 1
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	add_to_group("enemies")
+
+
+func _ready() -> void:
+	_rng.randomize()
+	_idle_delay = _rng.randf_range(1.0, 3.0)
+	_check_counter = _rng.randi_range(0, 19)
+
+	_sprite = Sprite2D.new()
+	_sprite.texture = load(SPRITE_PATH)
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sprite.offset = Vector2(0, -14)
+	add_child(_sprite)
+
+	_shape = CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(16, 10)
+	_shape.shape = rect
+	_shape.position = Vector2(0, -5)
+	add_child(_shape)
+
+
+func _nearest_player() -> Node2D:
+	var best: Node2D = null
+	var best_distance := INF
+	for node in get_tree().get_nodes_in_group("players"):
+		if node.is_dead:
+			continue
+		var distance: float = global_position.distance_to(node.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			best = node
+	return best
+
+
+func _set_state(new_state: String) -> void:
+	_state = new_state
+	_state_time = 0.0
+	if new_state == "jump":
+		_hit_done = false
+	_animate()
+
+
+func _physics_process(delta: float) -> void:
+	_check_counter -= 1
+	if _check_counter <= 0:
+		_check_counter = 20
+		_target = _nearest_player()
+		_active = _target != null and global_position.distance_to(_target.global_position) < ACTIVE_RADIUS
+	if not _active or _state == "dead":
+		velocity = Vector2.ZERO
+		return
+
+	_state_time += delta
+	var target_distance := INF
+	if _target != null and not _target.is_dead:
+		target_distance = global_position.distance_to(_target.global_position)
+
+	match _state:
+		"idle":
+			velocity = Vector2.ZERO
+			if target_distance < detect_radius:
+				_set_state("windup")
+			elif _state_time > _idle_delay:
+				_hop_dir = Vector2.from_angle(_rng.randf() * TAU)
+				_set_state("wander")
+		"wander":
+			velocity = _hop_dir * WANDER_SPEED
+			if target_distance < detect_radius:
+				_set_state("windup")
+			elif _state_time > 0.3:
+				_idle_delay = _rng.randf_range(1.5, 3.5)
+				_set_state("idle")
+		"windup":
+			velocity = Vector2.ZERO
+			if _target != null:
+				_hop_dir = (_target.global_position - global_position).normalized()
+			if _state_time >= WINDUP_TIME:
+				_set_state("jump")
+		"jump":
+			velocity = _hop_dir * JUMP_SPEED
+			if not _hit_done and target_distance < 20.0:
+				_hit_done = true
+				_target.take_damage(contact_damage, _hop_dir)
+			if _state_time >= JUMP_TIME:
+				_set_state("recover")
+		"recover":
+			velocity = Vector2.ZERO
+			if _state_time >= RECOVER_TIME:
+				_set_state("windup" if target_distance < detect_radius * 1.4 else "idle")
+		"hurt":
+			_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
+			velocity = _knockback
+			if _state_time >= 0.2:
+				_set_state("windup" if target_distance < detect_radius * 1.4 else "idle")
+	move_and_slide()
+	_animate()
+
+
+## Squash and stretch, so the warning and the jump are easy to read.
+func _animate() -> void:
+	if _sprite == null:
+		return
+	var scale_now := Vector2.ONE
+	var lift := 0.0
+	match _state:
+		"windup":
+			scale_now = Vector2(1.25, 0.72)
+		"jump":
+			scale_now = Vector2(0.85, 1.2)
+			lift = 6.0 * sin(PI * clampf(_state_time / JUMP_TIME, 0.0, 1.0))
+		"wander":
+			lift = 3.0 * sin(PI * clampf(_state_time / 0.3, 0.0, 1.0))
+		"recover":
+			scale_now = Vector2(1.15, 0.85)
+		_:
+			scale_now = Vector2(1.0, 1.0 + 0.04 * sin(Time.get_ticks_msec() * 0.004))
+	_sprite.scale = scale_now
+	_sprite.offset = Vector2(0, -14 - lift)
+	_sprite.modulate = Color(1.6, 1.6, 1.6) if _state == "hurt" and _state_time < 0.1 else Color.WHITE
+
+
+func take_damage(amount: int, from_direction: Vector2) -> void:
+	if _state == "dead":
+		return
+	health -= amount
+	FloatingText.spawn(get_parent(), global_position + Vector2(0, -30), str(amount), Color(1, 1, 1))
+	queue_redraw()
+	if health <= 0:
+		_die()
+		return
+	_knockback = from_direction * 140.0
+	_active = true
+	_set_state("hurt")
+
+
+func _die() -> void:
+	_state = "dead"
+	remove_from_group("enemies")
+	_shape.set_deferred("disabled", true)
+	velocity = Vector2.ZERO
+	died.emit(self)
+	var tween := create_tween()
+	tween.tween_property(_sprite, "scale", Vector2(1.4, 0.1), 0.2)
+	tween.parallel().tween_property(_sprite, "modulate:a", 0.0, 0.2)
+	tween.tween_callback(queue_free)
+
+
+func _draw() -> void:
+	if health < max_health and _state != "dead":
+		draw_rect(Rect2(-10, -34, 20, 3), Color(0.1, 0.1, 0.1))
+		draw_rect(Rect2(-10, -34, 20.0 * float(health) / float(max_health), 3), Color(0.85, 0.2, 0.2))

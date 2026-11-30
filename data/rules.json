@@ -49,5 +49,10 @@
     "minor": 1,
     "moderate": 2,
     "major": 3
-  }
+  },
+  "max_level": 10,
+  "points_per_level": 2,
+  "stat_cap": 10,
+  "xp_base": 20,
+  "xp_step": 10
 }

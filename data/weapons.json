@@ -1,0 +1,15 @@
+{
+  "_note": "Weapons. damage + (strength x strength_scale) is the damage of one hit. reach is in pixels, arc_degrees is the width of the swing, cooldown and swing_time are in seconds. Placeholder numbers.",
+  "weapons": {
+    "short_sword": {
+      "name": "Short Sword",
+      "damage": 3,
+      "strength_scale": 0.5,
+      "reach": 34,
+      "arc_degrees": 110,
+      "swing_time": 0.18,
+      "cooldown": 0.45,
+      "sprite": "short_sword"
+    }
+  }
+}

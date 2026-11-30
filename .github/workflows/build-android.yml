@@ -54,6 +54,8 @@ jobs:
         run: |
           echo "{\"build\": ${{ github.run_number }}, \"commit\": \"${GITHUB_SHA::7}\"}" > data/build_info.json
           sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.${{ github.run_number }}\"/" export_presets.cfg
+          grep "version/name" export_presets.cfg
           cat data/build_info.json
           grep "version/code" export_presets.cfg
 
@@ -101,12 +103,12 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME JAVA_HOME=$JAVA_HOME"
           ls "$ANDROID_HOME" "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms" "$ANDROID_HOME/cmdline-tools" || true
           grep "export/android" ~/.config/godot/editor_settings-4.3.tres
-          godot --headless --verbose --path . --export-debug "Android" build/everwild.apk 2>&1 | tee export.log
+          godot --headless --verbose --path . --export-debug "Android" build/everwild-v0.${{ github.run_number }}.apk 2>&1 | tee export.log
           ls -la build
-          test -f build/everwild.apk
+          test -f build/everwild-v0.${{ github.run_number }}.apk
 
       - name: Upload APK (single file, not zipped)
         uses: actions/upload-artifact@v7
         with:
-          path: build/everwild.apk
+          path: build/everwild-v0.${{ github.run_number }}.apk
           archive: false

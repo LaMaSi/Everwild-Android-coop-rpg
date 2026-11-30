@@ -1,0 +1,22 @@
+extends RefCounted
+## Short-lived numbers that float up from a hit ("-3").
+
+
+static func spawn(parent: Node, world_position: Vector2, text: String, color: Color) -> void:
+	if parent == null or not parent is Node2D:
+		return
+	var label := Label.new()
+	label.text = text
+	label.z_index = 100
+	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	label.add_theme_constant_override("outline_size", 4)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.position = (parent as Node2D).to_local(world_position) - Vector2(8, 0)
+	parent.add_child(label)
+	var tween := label.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(label, "position:y", label.position.y - 26.0, 0.7)
+	tween.tween_property(label, "modulate:a", 0.0, 0.7)
+	tween.chain().tween_callback(label.queue_free)

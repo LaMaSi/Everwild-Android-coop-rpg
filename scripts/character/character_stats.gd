@@ -1,0 +1,99 @@
+extends RefCounted
+## The rules that turn a character's choices into numbers: levels, experience,
+## life, mana and attack damage. Kept in one place so the balance can be changed
+## here (and in data/rules.json) without touching combat or interface code.
+##
+## A character is the Dictionary saved by character_store.gd. Missing fields
+## (for example in older saves) fall back to sensible defaults.
+
+const GameData = preload("res://scripts/character/game_data.gd")
+const DEFAULT_WEAPON := "short_sword"
+
+
+static func attribute(character: Dictionary, stat: String) -> int:
+	var stats: Dictionary = character.get("stats", {})
+	return int(stats.get(stat, 1))
+
+
+static func level(character: Dictionary) -> int:
+	return maxi(1, int(character.get("level", 1)))
+
+
+static func xp(character: Dictionary) -> int:
+	return int(character.get("xp", 0))
+
+
+static func unspent_points(character: Dictionary) -> int:
+	return int(character.get("unspent_points", 0))
+
+
+static func max_level() -> int:
+	return int(GameData.rules().get("max_level", 10))
+
+
+static func is_max_level(character: Dictionary) -> bool:
+	return level(character) >= max_level()
+
+
+## Experience needed to go from `at_level` to the next level.
+static func xp_needed(at_level: int) -> int:
+	var rules := GameData.rules()
+	return int(rules.get("xp_base", 20)) + int(rules.get("xp_step", 10)) * (at_level - 1)
+
+
+static func max_life(character: Dictionary) -> int:
+	return 20 + 5 * attribute(character, "constitution") + 4 * (level(character) - 1)
+
+
+static func max_mana(character: Dictionary) -> int:
+	return 10 + 5 * attribute(character, "intelligence") + 2 * (level(character) - 1)
+
+
+static func equipped_weapon_id(character: Dictionary) -> String:
+	return str(character.get("equipped_weapon", DEFAULT_WEAPON))
+
+
+static func equipped_weapon(character: Dictionary) -> Dictionary:
+	var weapons := GameData.weapons()
+	var id := equipped_weapon_id(character)
+	if weapons.has(id):
+		return weapons[id]
+	return weapons.get(DEFAULT_WEAPON, {})
+
+
+## Damage of one hit with the given weapon.
+static func weapon_damage(character: Dictionary, weapon: Dictionary) -> int:
+	var scaled := float(weapon.get("damage", 1)) + attribute(character, "strength") * float(weapon.get("strength_scale", 0.0))
+	return maxi(1, roundi(scaled))
+
+
+## Adds experience, handling level-ups. Returns how many levels were gained.
+## Each level grants attribute points to spend (see data/rules.json).
+static func add_xp(character: Dictionary, amount: int) -> int:
+	if is_max_level(character):
+		return 0
+	var current_level := level(character)
+	var current_xp := xp(character) + amount
+	var gained := 0
+	while current_level < max_level() and current_xp >= xp_needed(current_level):
+		current_xp -= xp_needed(current_level)
+		current_level += 1
+		gained += 1
+	if current_level >= max_level():
+		current_xp = 0
+	character["level"] = current_level
+	character["xp"] = current_xp
+	character["unspent_points"] = unspent_points(character) + gained * int(GameData.rules().get("points_per_level", 2))
+	return gained
+
+
+## Spends one unspent point on an attribute. Returns false if not allowed.
+static func spend_point(character: Dictionary, stat: String) -> bool:
+	var cap := int(GameData.rules().get("stat_cap", 10))
+	if unspent_points(character) <= 0 or attribute(character, stat) >= cap:
+		return false
+	var stats: Dictionary = character.get("stats", {})
+	stats[stat] = attribute(character, stat) + 1
+	character["stats"] = stats
+	character["unspent_points"] = unspent_points(character) - 1
+	return true

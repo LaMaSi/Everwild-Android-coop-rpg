@@ -47,13 +47,20 @@ Working notes, updated as decisions are made. "Decided" means the designers appr
   worlds and several characters can be saved; the same character can be used in different
   worlds. The last world and character are resumed on launch.
 
-## Proposed (design, awaiting approval)
+## Decided by the designer (open to veto)
 
-- Settlements on islands: towns, villages and bandit camps are built directly on the island
-  as small clusters of real buildings with streets and wandering people. Doors lead to
-  interior maps (tavern, shop, home) through a loading screen, like dungeons. Only things
-  near the player are simulated in full. Events such as a bandit raid play out live when the
-  player is on that island and are resolved in summary when the player is elsewhere.
+- Settlements: towns, villages and bandit camps are built directly on the island as real
+  buildings with streets and wandering people. Buildings are interaction points: walking to
+  a door and pressing Interact opens a menu (shop, tavern, inn, home), not an interior map.
+  This avoids many loading screens for few buildings. Only dungeons are separate maps.
+  Events such as a bandit raid play out live when the player is on that island and are
+  resolved in summary when the player is elsewhere.
+- Multiplayer connection: the host's phone announces itself on the local Wi-Fi and the
+  guest picks it from a list (automatic discovery). If discovery is blocked by the router, a
+  typed code is the fallback. Security is not a concern for now (private APK, home Wi-Fi).
+- First combat: the player's attack swings the equipped weapon in the facing direction. The
+  slime is the first enemy: it warns (squashes), then jumps at the player. Defeating enemies
+  gives experience. See `docs/PROGRESSION.md` for levelling and what comes next.
 
 ## Proposed (technical)
 

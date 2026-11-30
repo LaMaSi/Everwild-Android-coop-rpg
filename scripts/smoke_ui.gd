@@ -34,7 +34,14 @@ func _ready() -> void:
 
 	var menu = MainMenuScript.new()
 	menu.in_game = true
+	menu.current_world = world
 	add_child(menu)
+	await get_tree().process_frame
+	menu.call("_start_flow", "change")
+	await get_tree().process_frame
+	menu.call("_show_main")
+	await get_tree().process_frame
+	menu.call("_show_root")
 	await get_tree().process_frame
 	menu.call("_start_flow", "host")
 	await get_tree().process_frame
