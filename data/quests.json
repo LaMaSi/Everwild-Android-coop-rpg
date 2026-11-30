@@ -6,48 +6,89 @@
       "giver": "Greenhaven",
       "offer": "My tea garden wilted in the heat. Could you bring me three healing herbs? I'll make it worth your while.",
       "ready": "Three herbs! Lovely. The kettle is already on.",
-      "objective": {"type": "collect", "item": "herb", "count": 3},
-      "reward": {"gold": 12, "xp": 10}
+      "objective": {
+        "type": "collect",
+        "item": "herb",
+        "count": 3
+      },
+      "reward": {
+        "gold": 12,
+        "xp": 10
+      }
     },
     "slime_trouble": {
       "title": "Slime Trouble",
       "giver": "Greenhaven",
       "offer": "Those slimes keep bouncing through my cabbage patch. Four of them should teach the rest a lesson.",
       "ready": "Quiet at last. Well, quieter. Here, for your trouble.",
-      "objective": {"type": "kill", "target": "slime", "count": 4},
-      "reward": {"gold": 15, "xp": 15}
+      "objective": {
+        "type": "kill",
+        "target": "slime",
+        "count": 4
+      },
+      "reward": {
+        "gold": 15,
+        "xp": 15
+      }
     },
     "frost_bites": {
       "title": "Frost Bites",
       "giver": "Frostmere",
       "offer": "The pale blue slimes are nipping at the fishermen. Deal with three of them and I will owe you a hot drink.",
       "ready": "Three less! You have a warm heart for someone so brave.",
-      "objective": {"type": "kill", "target": "frost", "count": 3},
-      "reward": {"gold": 20, "xp": 20}
+      "objective": {
+        "type": "kill",
+        "target": "frost",
+        "count": 3
+      },
+      "reward": {
+        "gold": 20,
+        "xp": 20
+      }
     },
     "mushroom_stew": {
       "title": "Mushroom Stew",
       "giver": "Frostmere",
       "offer": "My stew needs frost caps. Two will do. Do not eat them raw, they sing.",
       "ready": "Splendid. Do not ask what the singing means.",
-      "objective": {"type": "collect", "item": "snow_mushroom", "count": 2},
-      "reward": {"gold": 15, "xp": 10}
+      "objective": {
+        "type": "collect",
+        "item": "snow_mushroom",
+        "count": 2
+      },
+      "reward": {
+        "gold": 15,
+        "xp": 10
+      }
     },
     "scout_frostmere": {
       "title": "Scouting Frostmere",
       "giver": "Longmeadow",
       "offer": "Go and see how Frostmere is holding up, and tell Old Brun I said hello. He will pretend not to like it.",
       "ready": "Still standing? Good. Here is something for the road.",
-      "objective": {"type": "visit", "island": "Frostmere"},
-      "reward": {"gold": 20, "xp": 15}
+      "objective": {
+        "type": "visit",
+        "island": "Frostmere"
+      },
+      "reward": {
+        "gold": 20,
+        "xp": 15
+      }
     },
     "tidy_the_meadow": {
       "title": "Tidy the Meadow",
       "giver": "Longmeadow",
       "offer": "The meadow is overrun with slimes. Six, give or take. Tidy it up.",
       "ready": "That meadow has not looked this good in years.",
-      "objective": {"type": "kill", "target": "slime", "count": 6},
-      "reward": {"gold": 30, "xp": 25}
+      "objective": {
+        "type": "kill",
+        "target": "slime",
+        "count": 6
+      },
+      "reward": {
+        "gold": 30,
+        "xp": 25
+      }
     },
     "amb_knight_0": {
       "title": "Earn the Town's Trust",
@@ -56,8 +97,15 @@
       "step": 0,
       "offer": "A knight, are you? Prove it. Clear five slimes from the paths and the town will start to take notice.",
       "ready": "Five slimes! People are already talking about you. Do keep it up.",
-      "objective": {"type": "kill", "target": "slime", "count": 5},
-      "reward": {"gold": 20, "xp": 25}
+      "objective": {
+        "type": "kill",
+        "target": "slime",
+        "count": 5
+      },
+      "reward": {
+        "gold": 20,
+        "xp": 25
+      }
     },
     "amb_trader_0": {
       "title": "A First Profit",
@@ -66,8 +114,15 @@
       "step": 0,
       "offer": "A trader needs goods. Bring me four herbs and I will pay a fair price. That is your first deal.",
       "ready": "A fair deal, fairly done. You will go far.",
-      "objective": {"type": "collect", "item": "herb", "count": 4},
-      "reward": {"gold": 30, "xp": 15}
+      "objective": {
+        "type": "collect",
+        "item": "herb",
+        "count": 4
+      },
+      "reward": {
+        "gold": 30,
+        "xp": 15
+      }
     },
     "amb_curse_0": {
       "title": "A Bad Feeling",
@@ -76,8 +131,15 @@
       "step": 0,
       "offer": "That curse of yours smells like old socks and bad luck. Bring me two red mushrooms and I will have a good look at it.",
       "ready": "Hm. Hm! Yes. It is a proper old curse. We have work to do, but at least now we know.",
-      "objective": {"type": "collect", "item": "mushroom", "count": 2},
-      "reward": {"gold": 10, "xp": 20}
+      "objective": {
+        "type": "collect",
+        "item": "mushroom",
+        "count": 2
+      },
+      "reward": {
+        "gold": 10,
+        "xp": 20
+      }
     },
     "amb_lore_0": {
       "title": "Dusty Rumours",
@@ -86,8 +148,14 @@
       "step": 0,
       "offer": "You are after old books? Then talk to Mira in Greenhaven. She hoards gossip the way squirrels hoard nuts.",
       "ready": "So Mira had something to say. She always does. Let me tell you what I know.",
-      "objective": {"type": "talk", "npc": "Greenhaven"},
-      "reward": {"gold": 10, "xp": 20}
+      "objective": {
+        "type": "talk",
+        "npc": "Greenhaven"
+      },
+      "reward": {
+        "gold": 10,
+        "xp": 20
+      }
     },
     "amb_wild_0": {
       "title": "Restless Nights",
@@ -96,8 +164,15 @@
       "step": 0,
       "offer": "The cold slimes drift toward you, I have noticed. Take three of them down and we will see what stirs.",
       "ready": "You felt it, did you not? Do not be afraid. Be curious.",
-      "objective": {"type": "kill", "target": "frost", "count": 3},
-      "reward": {"gold": 10, "xp": 25}
+      "objective": {
+        "type": "kill",
+        "target": "frost",
+        "count": 3
+      },
+      "reward": {
+        "gold": 10,
+        "xp": 25
+      }
     },
     "amb_lost_kin_0": {
       "title": "A First Clue",
@@ -106,8 +181,44 @@
       "step": 0,
       "offer": "Someone sailed away from here years ago and never wrote. I have a feeling that Frostmere knows more. Go and ask around.",
       "ready": "Frostmere remembers them, then. That is a start, and a better one than most get.",
-      "objective": {"type": "visit", "island": "Frostmere"},
-      "reward": {"gold": 10, "xp": 20}
+      "objective": {
+        "type": "visit",
+        "island": "Frostmere"
+      },
+      "reward": {
+        "gold": 10,
+        "xp": 20
+      }
+    },
+    "scorpion_trouble": {
+      "title": "Scorpion Trouble",
+      "giver": "Dunehaven",
+      "offer": "The scorpions have been stealing my caravan's shade, and my patience. Three of them should do it.",
+      "ready": "Three less! The camels will be thrilled. Well, calmer.",
+      "objective": {
+        "type": "kill",
+        "target": "scorpion",
+        "count": 3
+      },
+      "reward": {
+        "gold": 25,
+        "xp": 25
+      }
+    },
+    "aloe_for_burns": {
+      "title": "Aloe for Burns",
+      "giver": "Dunehaven",
+      "offer": "Everyone here is slightly toasted. Bring me three aloe plants and I will stop the grumbling.",
+      "ready": "Cool, green relief. You are a hero of the shade.",
+      "objective": {
+        "type": "collect",
+        "item": "aloe",
+        "count": 3
+      },
+      "reward": {
+        "gold": 18,
+        "xp": 15
+      }
     }
   }
 }

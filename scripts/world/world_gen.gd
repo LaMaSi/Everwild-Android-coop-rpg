@@ -28,6 +28,13 @@ const TEMPLATES := [
 		"locations": [["town", "Longmeadow"], ["bandit", "Bandit Camp"], ["dungeon", "Old Mine"]],
 	},
 	{"name": "Whitecap", "biome": "snow", "size": "small", "pos": [4.0, 2.0], "locations": [["bandit", "Raider Hideout"]]},
+	{
+		"name": "Dunehaven",
+		"biome": "desert",
+		"size": "medium",
+		"pos": [6.0, 0.5],
+		"locations": [["town", "Dunehaven"], ["dungeon", "Sunken Temple"]],
+	},
 ]
 
 ## How far (on the sea chart) a bridge can reach. Every bridge of an island offers

@@ -14,12 +14,9 @@ signal died(enemy: Node2D)
 const FloatingText = preload("res://scripts/world/floating_text.gd")
 const SPRITE_PATH := "res://assets/sprites/slime.png"
 const FROST_SPRITE_PATH := "res://assets/sprites/slime_frost.png"
+const SCORPION_SPRITE_PATH := "res://assets/sprites/scorpion.png"
 const ACTIVE_RADIUS := 480.0
-const WINDUP_TIME := 0.6
 const JUMP_TIME := 0.35
-const JUMP_SPEED := 140.0
-const RECOVER_TIME := 0.95
-const WANDER_SPEED := 45.0
 ## A slime that comes closer than this to a player is nudged away, so it never
 ## stands inside the character's picture.
 const PERSONAL_SPACE := 30.0
@@ -35,6 +32,11 @@ var xp_reward := 7
 var variant := "green"
 var gold_bonus := 0
 var detect_radius := 150.0
+## How fast and how long this enemy does things (the scorpion is quicker).
+var windup_time := 0.6
+var jump_speed := 140.0
+var recover_time := 0.95
+var wander_speed := 45.0
 
 var _state := "idle"
 var _state_time := 0.0
@@ -70,8 +72,19 @@ func _ready() -> void:
 		contact_damage = 3
 		xp_reward = 11
 		gold_bonus = 2
+	if variant == "scorpion":
+		max_health = 8
+		health = 8
+		contact_damage = 3
+		xp_reward = 13
+		gold_bonus = 3
+		windup_time = 0.45
+		jump_speed = 200.0
+		recover_time = 0.75
+		wander_speed = 60.0
+		detect_radius = 170.0
 	_sprite = Sprite2D.new()
-	_sprite.texture = load(FROST_SPRITE_PATH if variant == "frost" else SPRITE_PATH)
+	_sprite.texture = load(_sprite_path())
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sprite.offset = Vector2(0, -14)
 	add_child(_sprite)
@@ -82,6 +95,14 @@ func _ready() -> void:
 	_shape.shape = rect
 	_shape.position = Vector2(0, -5)
 	add_child(_shape)
+
+
+func _sprite_path() -> String:
+	if variant == "frost":
+		return FROST_SPRITE_PATH
+	if variant == "scorpion":
+		return SCORPION_SPRITE_PATH
+	return SPRITE_PATH
 
 
 func _nearest_player() -> Node2D:
@@ -134,7 +155,7 @@ func _physics_process(delta: float) -> void:
 				_hop_dir = Vector2.from_angle(_rng.randf() * TAU)
 				_set_state("wander")
 		"wander":
-			velocity = _hop_dir * WANDER_SPEED
+			velocity = _hop_dir * wander_speed
 			if target_distance < detect_radius:
 				_set_state("windup")
 			elif _state_time > 0.3:
@@ -144,10 +165,10 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector2.ZERO
 			if _target != null:
 				_hop_dir = (_target.global_position - global_position).normalized()
-			if _state_time >= WINDUP_TIME:
+			if _state_time >= windup_time:
 				_set_state("jump")
 		"jump":
-			velocity = _hop_dir * JUMP_SPEED
+			velocity = _hop_dir * jump_speed
 			if not _hit_done and target_distance < 22.0:
 				_hit_done = true
 				_target.take_damage(contact_damage, _hop_dir)
@@ -163,7 +184,7 @@ func _physics_process(delta: float) -> void:
 				_set_state("recover")
 		"recover":
 			velocity = _away_from_target(target_distance)
-			if _state_time >= RECOVER_TIME:
+			if _state_time >= recover_time:
 				_set_state("windup" if target_distance < detect_radius * 1.4 else "idle")
 		"hurt":
 			_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
@@ -185,6 +206,9 @@ func _away_from_target(target_distance: float) -> Vector2:
 func _animate() -> void:
 	if _sprite == null:
 		return
+	if variant == "scorpion":
+		_animate_scorpion()
+		return
 	var scale_now := Vector2.ONE
 	var lift := 0.0
 	match _state:
@@ -203,6 +227,23 @@ func _animate() -> void:
 	# Line the picture up with the 2-unit art-pixel grid of the world.
 	var snap := (global_position / 2.0).round() * 2.0 - global_position
 	_sprite.offset = Vector2(0, -14 - lift) + snap
+	_sprite.modulate = Color(1.6, 1.6, 1.6) if _state == "hurt" and _state_time < 0.1 else Color.WHITE
+
+
+## The scorpion does not squash like a slime: it shakes its tail before a dash and
+## turns to face where it is going.
+func _animate_scorpion() -> void:
+	var shake := 0.0
+	var stretch := Vector2.ONE
+	if _state == "windup":
+		shake = 1.0 if int(_state_time / 0.05) % 2 == 0 else -1.0
+	elif _state == "jump":
+		stretch = Vector2(1.12, 0.92)
+	if absf(_hop_dir.x) > 0.2:
+		_sprite.flip_h = _hop_dir.x < 0.0
+	_sprite.scale = stretch
+	var snap := (global_position / 2.0).round() * 2.0 - global_position
+	_sprite.offset = Vector2(shake, -14) + snap
 	_sprite.modulate = Color(1.6, 1.6, 1.6) if _state == "hurt" and _state_time < 0.1 else Color.WHITE
 
 
@@ -238,7 +279,11 @@ func _puff() -> void:
 	var parent := get_parent()
 	if parent == null:
 		return
-	var color := Color(0.55, 0.85, 0.95) if variant == "frost" else Color(0.45, 0.85, 0.5)
+	var color := Color(0.45, 0.85, 0.5)
+	if variant == "frost":
+		color = Color(0.55, 0.85, 0.95)
+	elif variant == "scorpion":
+		color = Color(0.85, 0.60, 0.32)
 	for i in 8:
 		var speck := ColorRect.new()
 		speck.color = color

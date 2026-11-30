@@ -38,6 +38,19 @@
       "description": "Restores 8 mana.",
       "heal_mana": 8,
       "price": 4
+    },
+    "aloe": {
+      "name": "Aloe",
+      "description": "Restores 12 life.",
+      "heal_life": 12,
+      "price": 5
+    },
+    "prickly_pear": {
+      "name": "Prickly pear",
+      "description": "Restores 4 life and 4 mana.",
+      "heal_life": 4,
+      "heal_mana": 4,
+      "price": 4
     }
   }
 }

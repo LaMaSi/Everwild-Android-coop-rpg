@@ -38,6 +38,7 @@ const NetSlimeScript = preload("res://scripts/net/net_slime.gd")
 
 const PORT := 24567
 const STATES := ["idle", "wander", "windup", "jump", "recover", "hurt"]
+const VARIANTS := ["green", "frost", "scorpion"]
 const SNAPSHOT_INTERVAL := 0.1
 const STATE_INTERVAL := 0.066
 const JOIN_TIMEOUT := 8.0
@@ -257,7 +258,7 @@ func _send_snapshot() -> void:
 				STATES.find(str(node.net_state())),
 				int(node.health),
 				int(node.max_health),
-				1 if str(node.variant) == "frost" else 0,
+				VARIANTS.find(str(node.variant)),
 			]
 		)
 	for id in _peers.keys():
@@ -398,7 +399,7 @@ func cl_snapshot(players: Array, enemies: Array) -> void:
 		if puppet == null or not is_instance_valid(puppet):
 			var created_slime := NetSlimeScript.new()
 			created_slime.uid = uid
-			created_slime.variant = "frost" if int(entry[6]) == 1 else "green"
+			created_slime.variant = str(VARIANTS[clampi(int(entry[6]), 0, VARIANTS.size() - 1)])
 			created_slime.hit_sink = _send_hit
 			island.add_entity(created_slime)
 			_enemy_puppets[uid] = created_slime

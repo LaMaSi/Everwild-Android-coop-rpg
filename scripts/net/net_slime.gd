@@ -5,6 +5,7 @@ extends CharacterBody2D
 const FloatingText = preload("res://scripts/world/floating_text.gd")
 const SPRITE_PATH := "res://assets/sprites/slime.png"
 const FROST_SPRITE_PATH := "res://assets/sprites/slime_frost.png"
+const SCORPION_SPRITE_PATH := "res://assets/sprites/scorpion.png"
 
 var uid := 0
 var variant := "green"
@@ -32,7 +33,12 @@ func _init() -> void:
 
 func _ready() -> void:
 	_sprite = Sprite2D.new()
-	_sprite.texture = load(FROST_SPRITE_PATH if variant == "frost" else SPRITE_PATH)
+	var path := SPRITE_PATH
+	if variant == "frost":
+		path = FROST_SPRITE_PATH
+	elif variant == "scorpion":
+		path = SCORPION_SPRITE_PATH
+	_sprite.texture = load(path)
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sprite.offset = Vector2(0, -14)
 	add_child(_sprite)
@@ -80,6 +86,9 @@ func _process(delta: float) -> void:
 			scale_now = Vector2(1.15, 0.85)
 		_:
 			scale_now = Vector2(1.0, 1.0 + 0.04 * sin(Time.get_ticks_msec() * 0.004))
+	if variant == "scorpion":
+		scale_now = Vector2(1.12, 0.92) if _state == "jump" else Vector2.ONE
+		lift = 0.0
 	_sprite.scale = scale_now
 	var snap := (global_position / 2.0).round() * 2.0 - global_position
 	_sprite.offset = Vector2(0, -14 - lift) + snap

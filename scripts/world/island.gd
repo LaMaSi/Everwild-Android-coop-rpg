@@ -503,6 +503,8 @@ func _scatter_props() -> void:
 	var tree_density: float = float(_biome["tree_density"])
 	var rock_density: float = float(_biome["rock_density"])
 	var pine_share: float = float(_biome.get("pine_share", 0.3))
+	var round_kind := str(_biome.get("tree_kind", "tree"))
+	var tall_kind := str(_biome.get("tall_kind", "pine"))
 	var chopped: Dictionary = _state_dict("chopped")
 	for y in rows:
 		for x in cols:
@@ -516,13 +518,13 @@ func _scatter_props() -> void:
 			var jitter := Vector2(_rng.randf_range(-8.0, 8.0), _rng.randf_range(-6.0, 6.0))
 			var prop_kind := "rock"
 			if roll < tree_density:
-				prop_kind = "pine" if _variety_rng.randf() < pine_share else "tree"
+				prop_kind = tall_kind if _variety_rng.randf() < pine_share else round_kind
 			else:
 				var pick := _variety_rng.randf()
 				prop_kind = "rock" if pick < 0.5 else ("rock2" if pick < 0.8 else "rock3")
 			var uid := y * cols + x
 			_prop_tiles[uid] = true
-			var is_stump := (prop_kind == "tree" or prop_kind == "pine") and _gone(chopped, uid, TREE_RESPAWN)
+			var is_stump := PropScript.HEALTH.has(prop_kind) and _gone(chopped, uid, TREE_RESPAWN)
 			var prop = PropScript.new()
 			prop.kind = "stump" if is_stump else prop_kind
 			prop.uid = uid
@@ -654,9 +656,12 @@ func _place_enemies() -> void:
 			continue
 		var slime = SlimeScript.new()
 		slime.uid = uid
-		# On snow islands about half of the slimes are the stronger frost kind.
+		# On snow islands about half of the slimes are the stronger frost kind;
+		# the desert belongs to the scorpions.
 		if str(spec["biome"]) == "snow" and uid % 2 == 0:
 			slime.variant = "frost"
+		elif str(spec["biome"]) == "desert":
+			slime.variant = "scorpion"
 		slime.position = tile_center(tile)
 		slime.died.connect(_on_enemy_died)
 		_entities.add_child(slime)

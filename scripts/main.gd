@@ -1458,7 +1458,8 @@ func _task_line(quest: Dictionary) -> String:
 	var count := int(objective.get("count", 1))
 	match str(objective.get("type", "")):
 		"kill":
-			return "defeat %d %s" % [count, "frost slimes" if str(objective.get("target", "")) == "frost" else "slimes"]
+			var names := {"frost": "frost slimes", "scorpion": "scorpions"}
+			return "defeat %d %s" % [count, str(names.get(str(objective.get("target", "")), "slimes"))]
 		"collect":
 			var item: Dictionary = GameData.items().get(str(objective.get("item", "")), {})
 			return "bring %d x %s" % [count, str(item.get("name", "items"))]

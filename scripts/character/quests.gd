@@ -52,7 +52,8 @@ static func progress_text(character: Dictionary, quest_id: String) -> String:
 	var count := "%d/%d" % [progress(character, quest_id), required(quest_id)]
 	match str(objective.get("type", "")):
 		"kill":
-			return ("Frost slimes " if str(objective.get("target", "")) == "frost" else "Slimes ") + count
+			var names := {"frost": "Frost slimes ", "scorpion": "Scorpions "}
+			return str(names.get(str(objective.get("target", "")), "Slimes ")) + count
 		"collect":
 			var item: Dictionary = GameData.items().get(str(objective.get("item", "")), {})
 			return "%s %s" % [str(item.get("name", "Items")), count]
@@ -120,7 +121,7 @@ static func _count(character: Dictionary, type: String, matches: Callable) -> Ar
 ## An enemy was beaten. `variant` is "green" or "frost".
 static func on_kill(character: Dictionary, variant: String) -> Array:
 	return _count(
-		character, "kill", func(objective: Dictionary) -> bool: return str(objective.get("target", "slime")) == "slime" or str(objective.get("target", "")) == variant
+		character, "kill", func(objective: Dictionary) -> bool: return (str(objective.get("target", "slime")) == "slime" and variant != "scorpion") or str(objective.get("target", "")) == variant
 	)
 
 

@@ -9,10 +9,12 @@ signal felled(uid: int)
 
 const SPRITE_DIR := "res://assets/sprites/"
 const WORLD_DIR := "res://assets/world/"
-const HEALTH := {"tree": 10, "pine": 8}
+const HEALTH := {"tree": 10, "pine": 8, "cactus": 7, "cactus_tall": 6}
 const COLLISION := {
 	"tree": Vector2(12, 8),
 	"pine": Vector2(10, 8),
+	"cactus": Vector2(10, 8),
+	"cactus_tall": Vector2(8, 8),
 	"rock": Vector2(20, 12),
 	"rock2": Vector2(14, 10),
 	"rock3": Vector2(24, 8),
@@ -21,6 +23,8 @@ const COLLISION := {
 const LEAF_COLORS := {
 	"tree": {"grass": Color(0.20, 0.46, 0.22), "snow": Color(0.95, 0.97, 1.0)},
 	"pine": {"grass": Color(0.12, 0.36, 0.22), "snow": Color(0.90, 0.94, 1.0)},
+	"cactus": {"grass": Color(0.36, 0.58, 0.32), "desert": Color(0.40, 0.62, 0.35)},
+	"cactus_tall": {"grass": Color(0.36, 0.58, 0.32), "desert": Color(0.40, 0.62, 0.35)},
 }
 
 var kind := "tree"

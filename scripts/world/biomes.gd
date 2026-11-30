@@ -36,6 +36,24 @@ const BIOMES := {
 		"log_density": 0.0015,
 		"plants": ["frostbloom", "snow_mushroom", "winterberry"],
 	},
+	"desert":
+	{
+		"name": "Desert",
+		"water": [Color(0.20, 0.45, 0.62), Color(0.22, 0.49, 0.66)],
+		"shore": [Color(0.93, 0.85, 0.66), Color(0.90, 0.81, 0.62), Color(0.96, 0.89, 0.70)],
+		"ground":
+		[Color(0.86, 0.75, 0.55), Color(0.83, 0.72, 0.52), Color(0.89, 0.78, 0.58), Color(0.85, 0.74, 0.53)],
+		"trunk": Color(0.36, 0.58, 0.32),
+		"canopy": [Color(0.36, 0.58, 0.32), Color(0.30, 0.50, 0.28), Color(0.40, 0.62, 0.35)],
+		"rock": [Color(0.72, 0.54, 0.38), Color(0.86, 0.72, 0.54)],
+		"tree_density": 0.022,
+		"rock_density": 0.016,
+		"pine_share": 0.4,
+		"tree_kind": "cactus",
+		"tall_kind": "cactus_tall",
+		"log_density": 0.001,
+		"plants": ["aloe", "prickly_pear"],
+	},
 }
 
 

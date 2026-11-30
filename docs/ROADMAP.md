@@ -93,3 +93,9 @@ mechanics (6) need the combat, items and dungeon to exist before they can be des
 - A task giver stands in front of each town (data/npcs.json). Interact to talk; accept tasks, see them in the Quests panel and under the coin counter, hand them in for coins and XP.
 - Task types: kill (slimes, frost slimes), collect, visit, talk. Ambition tasks appear only for matching characters and move the ambition forward (only step one exists so far).
 - Tasks are personal (stored on the character); kills in co-op count for both players.
+
+## v0.26: desert biome and the scorpion (unverified)
+- New biome "desert" (beige sand): cacti (choppable, two kinds), sandstone, dry logs, adobe houses, aloe and prickly pear to pick.
+- New island Dunehaven (medium, town with a task giver, a dungeon entrance). Reached from Frostmere and Whitecap.
+- Scorpion: lives only in the desert, faster than a slime, 8 life, hits for 3, 13 XP, +3 coins. Tasks can target scorpions.
+- Islands are still the fixed list in world_gen.gd (names, biomes, sizes, places, sea positions); only the shape of each island comes from the world seed.
