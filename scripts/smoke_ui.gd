@@ -9,6 +9,10 @@ const CreationScript = preload("res://scripts/ui/character_creation.gd")
 const CharacterStore = preload("res://scripts/character/character_store.gd")
 const WorldStore = preload("res://scripts/world/world_store.gd")
 const SessionStore = preload("res://scripts/character/session_store.gd")
+const DiscoveryScript = preload("res://scripts/net/lan_discovery.gd")
+const CoopScript = preload("res://scripts/net/coop.gd")
+const RemotePlayerScript = preload("res://scripts/net/remote_player.gd")
+const NetSlimeScript = preload("res://scripts/net/net_slime.gd")
 
 
 func _ready() -> void:
@@ -64,5 +68,30 @@ func _ready() -> void:
 	await get_tree().process_frame
 	menu.call("_choose_character", character)
 	await get_tree().process_frame
+	# The co-op pieces that can be checked without a second phone.
+	var decoded: Dictionary = DiscoveryScript.decode(DiscoveryScript.encode("Smoke World", "Smoke", 1, 24567))
+	var net_ok: bool = str(decoded.get("world", "")) == "Smoke World" and int(decoded.get("port", 0)) == 24567
+	net_ok = net_ok and DiscoveryScript.decode("not json".to_utf8_buffer()).is_empty()
+	var coop = CoopScript.new()
+	coop.name = "Coop"
+	add_child(coop)
+	coop.stop()
+	var holder := Node2D.new()
+	add_child(holder)
+	var remote = RemotePlayerScript.new()
+	remote.setup(character, "Guest")
+	holder.add_child(remote)
+	remote.apply_state(Vector2(10, 10), true, false)
+	var puppet = NetSlimeScript.new()
+	puppet.variant = "frost"
+	holder.add_child(puppet)
+	puppet.apply_state(Vector2(5, 5), "jump", 3, 9)
+	puppet.take_damage(1, Vector2.RIGHT)
+	await get_tree().process_frame
+	puppet.pop()
+	print("SMOKE_NET ok=%s" % str(net_ok))
+	if not net_ok:
+		get_tree().quit(1)
+		return
 	print("SMOKE_UI done: worlds=%d characters=%d" % [WorldStore.list_worlds().size(), CharacterStore.list_characters().size()])
 	get_tree().quit(0)

@@ -11,6 +11,8 @@ extends Control
 
 signal host_chosen(world: Dictionary, character: Dictionary)
 signal closed
+## The player picked a world found on the Wi-Fi (or typed its code).
+signal join_chosen(character: Dictionary, ip: String)
 
 const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 const CreationScript = preload("res://scripts/ui/character_creation.gd")
@@ -18,6 +20,7 @@ const CharacterStore = preload("res://scripts/character/character_store.gd")
 const WorldStore = preload("res://scripts/world/world_store.gd")
 const CharacterSprites = preload("res://scripts/character/character_sprites.gd")
 const TitleArtScript = preload("res://scripts/ui/title_art.gd")
+const DiscoveryScript = preload("res://scripts/net/lan_discovery.gd")
 ## The title picture fills this fraction of the screen's height on the main page.
 const HERO_RATIO := 0.42
 
@@ -28,6 +31,10 @@ var in_game := false
 var current_world: Dictionary = {}
 ## The character being played when opened from inside a game (cannot be deleted).
 var current_character_id := ""
+## True when playing as a guest in somebody else's world (no character change).
+var in_client := false
+## A line about joining, shown on the in-game start page (the host's code).
+var coop_hint := ""
 
 var _page := ""
 var _delete_return: Callable
@@ -39,6 +46,13 @@ var _scroll: ScrollContainer
 var _creation: Control = null
 var _name_edit: LineEdit
 var _message: Label
+var _discovery: Node
+var _join_character: Dictionary = {}
+var _hosts_box: VBoxContainer
+var _status_label: Label
+var _code_edit: LineEdit
+var _hosts_signature := ""
+var _refresh_timer := 0.0
 
 
 func _ready() -> void:
@@ -75,6 +89,9 @@ func _ready() -> void:
 	_content.add_theme_constant_override("separation", 12)
 	margin.add_child(_content)
 
+	_discovery = DiscoveryScript.new()
+	add_child(_discovery)
+
 	if in_game:
 		_show_root()
 	else:
@@ -91,6 +108,10 @@ func _set_hero(visible_now: bool) -> void:
 
 func _clear() -> void:
 	_set_hero(false)
+	if _discovery != null:
+		_discovery.stop()
+	_hosts_box = null
+	_status_label = null
 	for child in _content.get_children():
 		_content.remove_child(child)
 		child.queue_free()
@@ -168,7 +189,12 @@ func _show_root() -> void:
 	_title("Menu")
 	_text("World: %s" % str(current_world.get("name", "?")))
 	_text("The game is paused while this menu is open.")
-	_button("Change character", _start_flow.bind("change"))
+	if in_client:
+		_text("You are a guest in this world.")
+	elif coop_hint != "":
+		_text(coop_hint)
+	if not in_client:
+		_button("Change character", _start_flow.bind("change"))
 	_button("Return to menu", _show_main)
 	_button("Back to game", closed.emit)
 
@@ -277,19 +303,76 @@ func _choose_character(character: Dictionary) -> void:
 	elif _mode == "change":
 		host_chosen.emit(current_world, character)
 	else:
-		_show_join_pending(character)
+		_show_join_list(character)
 
 
-func _show_join_pending(character: Dictionary) -> void:
+## Looks for worlds hosted on the same Wi-Fi, and lets the player type the host's
+## code if none shows up.
+func _show_join_list(character: Dictionary) -> void:
 	_clear()
-	_page = "join_pending"
+	_page = "join_list"
+	_join_character = character
+	_hosts_signature = ""
 	_title("Join a world")
-	var info := (
-		"Joining is not built yet.\n\nNext step: this phone will look for worlds hosted on your Wi-Fi "
-		+ "network and connect to the one you pick, playing as %s. Your character stays on this phone."
-	)
-	_text(info % str(character.get("name", "?")))
+	_text("Both phones need the same Wi-Fi, and the other player must have chosen \"Host world\". Playing as %s." % str(character.get("name", "?")))
+	_hosts_box = VBoxContainer.new()
+	_hosts_box.add_theme_constant_override("separation", 8)
+	_content.add_child(_hosts_box)
+	_status_label = _text("Looking for worlds...")
+	if not _discovery.start():
+		_status_label.text = "Searching is not available here. Type the host's code below."
+	_text("Nothing showing up? Type the code that the host sees in their menu:")
+	_code_edit = LineEdit.new()
+	_code_edit.placeholder_text = "for example 192.168.0.12"
+	_code_edit.custom_minimum_size = Vector2(0, 52)
+	_content.add_child(_code_edit)
+	_button("Connect with code", _join_with_code, true)
 	_button("Back", _show_characters)
+
+
+func _process(delta: float) -> void:
+	if _page != "join_list" or _hosts_box == null:
+		return
+	_refresh_timer -= delta
+	if _refresh_timer > 0.0:
+		return
+	_refresh_timer = 0.6
+	var hosts: Array = _discovery.hosts()
+	var signature := ""
+	for info in hosts:
+		signature += "%s|%s|%s;" % [str(info["ip"]), str(info["world"]), str(info["host"])]
+	if signature == _hosts_signature:
+		return
+	_hosts_signature = signature
+	for child in _hosts_box.get_children():
+		_hosts_box.remove_child(child)
+		child.queue_free()
+	for info in hosts:
+		var button := Button.new()
+		button.text = "%s\nhosted by %s" % [str(info["world"]), str(info["host"])]
+		button.custom_minimum_size = Vector2(0, 62)
+		button.pressed.connect(_join_host.bind(str(info["ip"])))
+		_hosts_box.add_child(button)
+	if _status_label != null:
+		_status_label.text = "Tap a world to join it." if not hosts.is_empty() else "Looking for worlds..."
+
+
+func _join_host(ip: String) -> void:
+	join_chosen.emit(_join_character, ip)
+
+
+func _join_with_code() -> void:
+	var code := _code_edit.text.strip_edges()
+	if code == "":
+		_error("Type the host's code first.")
+		return
+	join_chosen.emit(_join_character, code)
+
+
+## Shows a message on the main page (used when joining did not work).
+func show_message(text: String) -> void:
+	_show_main()
+	_error(text)
 
 
 ## Asks before deleting a world or a character (kind is "world" or "character").
@@ -367,7 +450,7 @@ func handle_back() -> void:
 				_show_root()
 			else:
 				_show_main()
-		"join_pending":
+		"join_list":
 			_show_characters()
 		"confirm_delete":
 			_delete_return.call()

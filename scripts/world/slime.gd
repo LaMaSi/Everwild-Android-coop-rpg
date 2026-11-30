@@ -97,6 +97,11 @@ func _nearest_player() -> Node2D:
 	return best
 
 
+## For the network: what the slime is doing right now.
+func net_state() -> String:
+	return _state
+
+
 func _set_state(new_state: String) -> void:
 	_state = new_state
 	_state_time = 0.0

@@ -58,6 +58,8 @@ var arrival_exit := -1
 var merchant_chance := 0.4
 var merchant_tile := Vector2i(-1, -1)
 var merchant_is_new := false
+## A guest in somebody else's world: enemies come from the host, nothing is rolled here.
+var client_mode := false
 
 var _grid := PackedByteArray()
 var _rng := RandomNumberGenerator.new()
@@ -606,7 +608,7 @@ func _place_enemies() -> void:
 			continue
 		var uid := placed
 		placed += 1
-		if _gone(killed, uid, SLIME_RESPAWN):
+		if _gone(killed, uid, SLIME_RESPAWN) or client_mode:
 			continue
 		var slime = SlimeScript.new()
 		slime.uid = uid
@@ -634,6 +636,8 @@ func _maybe_place_merchant() -> void:
 	var record: Dictionary = _state_dict("merchant")
 	var present := record.has("tile") and world_now < float(record.get("expires", 0.0))
 	if not present:
+		if client_mode:
+			return
 		if world_now < float(record.get("next_roll", 0.0)) and merchant_chance < 1.0:
 			return
 		var chance := RandomNumberGenerator.new()

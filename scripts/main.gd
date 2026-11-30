@@ -26,6 +26,8 @@ const BadgeArrowScript = preload("res://scripts/ui/badge_arrow.gd")
 const GradientBarScript = preload("res://scripts/ui/gradient_bar.gd")
 const CharacterSprites = preload("res://scripts/character/character_sprites.gd")
 const UiTheme = preload("res://scripts/ui/ui_theme.gd")
+const CoopScript = preload("res://scripts/net/coop.gd")
+const DiscoveryScript = preload("res://scripts/net/lan_discovery.gd")
 const IslandMapScript = preload("res://scripts/ui/island_map.gd")
 const COIN_TEXTURE := "res://assets/ui/coin.png"
 const SAVE_INTERVAL := 12.0
@@ -111,6 +113,13 @@ var _choosing := false
 var _choice_overlay: Control
 var _action_buttons: Dictionary = {}
 var _insets := Vector4.ZERO
+var _coop: Node
+var _client_mode := false
+var _net_info: Dictionary = {}
+var _net_state: Dictionary = {}
+var _join_character: Dictionary = {}
+var _connect_overlay: Control
+var _follow_button: Button
 
 
 func _ready() -> void:
@@ -122,6 +131,24 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Store.migrate_legacy()
 	WorldStore.migrate_legacy()
+	_coop = CoopScript.new()
+	_coop.name = "Coop"
+	add_child(_coop)
+	_coop.joined.connect(_on_coop_joined)
+	_coop.join_failed.connect(_on_coop_join_failed)
+	_coop.connection_lost.connect(_on_coop_connection_lost)
+	_coop.peer_joined.connect(func(guest_name: String) -> void: _toast("%s joined your world!" % guest_name))
+	_coop.peer_left.connect(func(guest_name: String) -> void: _toast("%s left." % guest_name))
+	_coop.damage_received.connect(
+		func(amount: int, direction: Vector2) -> void:
+			if _player != null:
+				_player.take_damage(amount, direction)
+	)
+	_coop.kill_reward.connect(func(xp: int, gold: int) -> void: _grant_rewards(xp, gold, _player.global_position + Vector2(0, -6)))
+	_coop.travel_offered.connect(_on_coop_travel_offered)
+	_coop.travel_go.connect(_on_coop_travel_go)
+	_coop.travel_requested.connect(_on_coop_travel_requested)
+	_coop.travel_refused.connect(func() -> void: _toast("%s is staying here for now." % _coop.host_name))
 
 	var last := SessionStore.load_last()
 	var record := WorldStore.load_world(str(last.get("world_id", "")))
@@ -161,16 +188,21 @@ func _edge(minimum: float) -> int:
 	return int(maxf(minimum, maxf(_insets.x, _insets.z) + 6.0))
 
 
-func _start_game(record: Dictionary, character: Dictionary) -> void:
+func _start_game(record: Dictionary, character: Dictionary, as_guest: bool = false) -> void:
 	# Where to continue: the place the previous character stood (same world), or
 	# the one this character last saved in this world.
 	var start := {}
-	if _player != null and _island != null and str(_world_record.get("id", "")) == str(record.get("id", "")):
+	if as_guest:
+		start = {}
+	elif _player != null and _island != null and str(_world_record.get("id", "")) == str(record.get("id", "")):
 		start = _current_location()
 	else:
 		var saved: Dictionary = character.get("locations", {})
 		start = saved.get(str(record.get("id", "")), {})
 	_teardown_game()
+	_client_mode = as_guest
+	if not as_guest:
+		_coop.stop()
 	_world_record = record
 	_character = character
 	SessionStore.save_last(str(record.get("id", "")), str(character.get("id", "")))
@@ -190,6 +222,11 @@ func _start_game(record: Dictionary, character: Dictionary) -> void:
 	_build_loading_screen()
 	_build_death_screen()
 	var start_island := int(start.get("island", 0))
+	if as_guest:
+		start_island = int(_net_info.get("island_id", 0))
+		_net_state = _net_info.get("state", {})
+	else:
+		_coop.start_host(str(record.get("name", "World")), int(record.get("seed", 1)), character)
 	if start_island < 0 or start_island >= _world["islands"].size():
 		start_island = 0
 	_enter_island(start_island, -1)
@@ -208,6 +245,7 @@ func _teardown_game() -> void:
 	_gold_label = null
 	_choosing = false
 	_choice_overlay = null
+	_follow_button = null
 	_action_buttons.clear()
 	Engine.time_scale = 1.0
 	_shop_open = false
@@ -257,6 +295,9 @@ func _open_menu(in_game: bool) -> void:
 	_menu.in_game = in_game
 	_menu.current_world = _world_record
 	_menu.current_character_id = str(_character.get("id", ""))
+	_menu.in_client = _client_mode
+	_menu.coop_hint = _coop_hint()
+	_menu.join_chosen.connect(_on_join_chosen)
 	_menu.closed.connect(_close_menu)
 	_menu.host_chosen.connect(_on_host_chosen)
 	add_child(_menu)
@@ -1044,6 +1085,7 @@ func _island_spec(island_id: int) -> Dictionary:
 func _enter_island(island_id: int, exit_id: int) -> void:
 	if _island != null:
 		_shop_open = false
+		_coop.before_island_change()
 		_island.save_seen()
 		_island.remove_entity(_player)
 		_viewport.remove_child(_island)
@@ -1052,7 +1094,8 @@ func _enter_island(island_id: int, exit_id: int) -> void:
 	_island_id = island_id
 	_island = IslandScript.new()
 	_island.spec = _island_spec(island_id)
-	_island.state = _island_state(island_id)
+	_island.state = _net_state if _client_mode else _island_state(island_id)
+	_island.client_mode = _client_mode
 	_island.world_now = Time.get_unix_time_from_system()
 	_island.character_id = str(_character.get("id", ""))
 	_island.arrival_exit = exit_id
@@ -1073,6 +1116,9 @@ func _enter_island(island_id: int, exit_id: int) -> void:
 	_camera.force_update_scroll()
 	_arrived_at_msec = Time.get_ticks_msec()
 	_reveal_now()
+	_coop.set_island(_island, island_id, _player)
+	if not _client_mode:
+		_coop.host_arrived()
 	if _island.merchant_is_new:
 		_toast("A travelling merchant has set up camp nearby!")
 	_state_dirty = true
@@ -1099,6 +1145,13 @@ func _current_location() -> Dictionary:
 
 
 func _save_world_now() -> void:
+	if _client_mode:
+		# A guest's world belongs to the host; only the character is kept here.
+		if not _character.is_empty():
+			Store.save_character(_character)
+		_state_dirty = false
+		_save_timer = 0.0
+		return
 	if _island != null and is_instance_valid(_island):
 		_island.save_seen()
 		if _player != null and not _player.is_dead and not _traveling:
@@ -1128,9 +1181,31 @@ func _on_exit_entered(info: Dictionary) -> void:
 
 ## A bridge offers every island within reach; the player picks where to go.
 func _show_destinations(info: Dictionary) -> void:
+	var column := _open_overlay("Where to?", not (_coop.has_peers() or _client_mode))
+	for option in info.get("options", []):
+		var biome_name: String = Biomes.get_biome(str(option["biome"]))["name"]
+		var button := Button.new()
+		button.text = "%s\n%s, %s" % [str(option["to_name"]), biome_name, str(option["size"])]
+		button.custom_minimum_size = Vector2(0, 56)
+		button.pressed.connect(_choose_destination.bind(option))
+		column.add_child(button)
+	var stay := Button.new()
+	stay.text = "Stay here"
+	stay.custom_minimum_size = Vector2(0, 44)
+	stay.pressed.connect(_close_destinations)
+	column.add_child(stay)
+
+
+## A dark overlay with a parchment box in the middle; returns the box's column
+## for the caller to fill with buttons.
+func _open_overlay(title_text: String, pause_world: bool) -> VBoxContainer:
+	if _choice_overlay != null:
+		_choice_overlay.queue_free()
+		_choice_overlay = null
 	_choosing = true
 	_player.move_input = Vector2.ZERO
-	_viewport.process_mode = Node.PROCESS_MODE_DISABLED
+	if pause_world:
+		_viewport.process_mode = Node.PROCESS_MODE_DISABLED
 	var overlay := ColorRect.new()
 	overlay.color = Color(0, 0, 0, 0.5)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1146,22 +1221,11 @@ func _show_destinations(info: Dictionary) -> void:
 	column.add_theme_constant_override("separation", 6)
 	column.custom_minimum_size = Vector2(250, 0)
 	box.add_child(column)
-	var title := UiTheme.ink_label("Where to?", 20, false)
+	var title := UiTheme.ink_label(title_text, 20, false)
 	title.add_theme_font_override("font", UiTheme.title_font())
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
-	for option in info.get("options", []):
-		var biome_name: String = Biomes.get_biome(str(option["biome"]))["name"]
-		var button := Button.new()
-		button.text = "%s\n%s, %s" % [str(option["to_name"]), biome_name, str(option["size"])]
-		button.custom_minimum_size = Vector2(0, 56)
-		button.pressed.connect(_choose_destination.bind(option))
-		column.add_child(button)
-	var stay := Button.new()
-	stay.text = "Stay here"
-	stay.custom_minimum_size = Vector2(0, 44)
-	stay.pressed.connect(_close_destinations)
-	column.add_child(stay)
+	return column
 
 
 func _close_destinations() -> void:
@@ -1177,6 +1241,13 @@ func _close_destinations() -> void:
 
 func _choose_destination(option: Dictionary) -> void:
 	_close_destinations()
+	if _client_mode:
+		# Only the host's phone runs the world, so the host decides.
+		_coop.request_travel(option)
+		_toast("Asked %s to travel to %s..." % [str(_coop.host_name), str(option["to_name"])])
+		return
+	if _coop.has_peers():
+		_coop.offer_travel(option, [])
 	_travel(option)
 
 
@@ -1193,6 +1264,8 @@ func _travel(info: Dictionary) -> void:
 	# Let the loading screen draw before the (blocking) generation starts.
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if _client_mode:
+		_net_state = info.get("net_state", {})
 	_enter_island(int(info["to_island"]), int(info["to_exit"]))
 	var fade_out := create_tween()
 	fade_out.tween_property(_loading, "modulate:a", 0.0, 0.25)
@@ -1648,12 +1721,20 @@ func _hit_stop() -> void:
 
 
 func _on_enemy_died(enemy: Node2D) -> void:
-	var reward: int = enemy.xp_reward
 	var rules := GameData.rules()
 	var gold_reward := randi_range(int(rules.get("slime_gold_min", 1)), int(rules.get("slime_gold_max", 3))) + int(enemy.gold_bonus)
+	var reward: int = enemy.xp_reward
+	_coop.broadcast_kill(reward, gold_reward)
+	_grant_rewards(reward, gold_reward, enemy.global_position)
+
+
+## Experience and coins for a slain enemy (also for the one who did not strike).
+func _grant_rewards(reward: int, gold_reward: int, at: Vector2) -> void:
+	if _player == null:
+		return
 	Stats.add_gold(_character, gold_reward)
 	_update_gold()
-	FloatingText.spawn_pickup(_player.get_parent(), enemy.global_position + Vector2(0, -28), COIN_TEXTURE, "+%d" % gold_reward)
+	FloatingText.spawn_pickup(_player.get_parent(), at + Vector2(0, -28), COIN_TEXTURE, "+%d" % gold_reward)
 	var levels := Stats.add_xp(_character, reward)
 	if levels > 0:
 		# Levelling up raises maximum life and mana and heals fully.
@@ -1717,6 +1798,158 @@ func _on_respawn_pressed() -> void:
 	_player.respawn()
 	_player.position = _island.spawn_for_exit(-1)
 	_camera.force_update_scroll()
+
+
+# --- Co-op: joining, guests and shared travel ----------------------------------
+
+
+func _coop_hint() -> String:
+	if _coop.is_host():
+		var code := DiscoveryScript.local_address()
+		if code != "":
+			return "Friends on your Wi-Fi can join this world from \"Join world\". Code: %s" % code
+		return "Friends on your Wi-Fi can join this world from \"Join world\"."
+	return ""
+
+
+func _on_join_chosen(character: Dictionary, ip: String) -> void:
+	_join_character = character
+	_close_menu()
+	_show_connecting("Connecting...")
+	_coop.join(ip, character)
+
+
+func _show_connecting(text: String) -> void:
+	_hide_connecting()
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.07, 0.05, 0.06, 1.0)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", UiTheme.fs(18))
+	overlay.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_connect_overlay = overlay
+
+
+func _hide_connecting() -> void:
+	if _connect_overlay != null:
+		_connect_overlay.queue_free()
+		_connect_overlay = null
+
+
+func _on_coop_joined(info: Dictionary) -> void:
+	_hide_connecting()
+	_net_info = info
+	var record := {"id": "net", "name": str(info.get("world_name", "World")), "seed": int(info.get("seed", 1)), "state": {}}
+	_start_game(record, _join_character, true)
+	_toast("Joined %s's world!" % str(info.get("host_name", "the host")))
+
+
+func _on_coop_join_failed(reason: String) -> void:
+	_hide_connecting()
+	# If a game of our own is still there, go back to it (and host it again).
+	if _game_root != null and not _client_mode and _island != null:
+		_coop.start_host(str(_world_record.get("name", "World")), int(_world_record.get("seed", 1)), _character)
+		_coop.set_island(_island, _island_id, _player)
+	_open_menu(_game_root != null)
+	if _menu != null:
+		_menu.show_message(reason)
+
+
+func _on_coop_connection_lost() -> void:
+	_teardown_game()
+	_open_menu(false)
+	if _menu != null:
+		_menu.show_message("The connection to the host was lost.")
+
+
+## The host is travelling: a guest may follow or stay for now.
+func _on_coop_travel_offered(option: Dictionary, host_name: String) -> void:
+	if _player == null:
+		return
+	var column := _open_overlay("Travel?", false)
+	column.add_child(UiTheme.ink_label("%s is going to %s." % [host_name, str(option["to_name"])], 15))
+	var follow := Button.new()
+	follow.text = "Follow"
+	follow.custom_minimum_size = Vector2(0, 48)
+	follow.pressed.connect(
+		func() -> void:
+			_close_destinations()
+			_coop.follow_host()
+	)
+	column.add_child(follow)
+	var later := Button.new()
+	later.text = "Not now"
+	later.custom_minimum_size = Vector2(0, 44)
+	later.pressed.connect(
+		func() -> void:
+			_close_destinations()
+			_show_follow_button("Follow %s to %s" % [host_name, str(option["to_name"])])
+	)
+	column.add_child(later)
+
+
+func _show_follow_button(text: String) -> void:
+	_hide_follow_button()
+	if _world_area == null:
+		return
+	_follow_button = Button.new()
+	_follow_button.text = text
+	_follow_button.custom_minimum_size = Vector2(0, 44)
+	_follow_button.pressed.connect(
+		func() -> void:
+			_hide_follow_button()
+			_coop.follow_host()
+	)
+	_world_area.add_child(_follow_button)
+	_follow_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE, 12)
+
+
+func _hide_follow_button() -> void:
+	if _follow_button != null:
+		_follow_button.queue_free()
+		_follow_button = null
+
+
+func _on_coop_travel_go(info: Dictionary) -> void:
+	if _traveling or _player == null:
+		return
+	_hide_follow_button()
+	_close_destinations()
+	_travel({"to_island": int(info["island_id"]), "to_exit": int(info["exit_id"]), "net_state": info.get("state", {})})
+
+
+## A guest asks the host to travel.
+func _on_coop_travel_requested(option: Dictionary, guest_name: String, peer: int) -> void:
+	if _player == null or _traveling or _client_mode:
+		_coop.refuse_request(peer)
+		return
+	var column := _open_overlay("Travel?", false)
+	column.add_child(UiTheme.ink_label("%s wants to go to %s." % [guest_name, str(option["to_name"])], 15))
+	var go := Button.new()
+	go.text = "Go together"
+	go.custom_minimum_size = Vector2(0, 48)
+	go.pressed.connect(
+		func() -> void:
+			_close_destinations()
+			_coop.offer_travel(option, [peer])
+			_travel(option)
+	)
+	column.add_child(go)
+	var no := Button.new()
+	no.text = "Not now"
+	no.custom_minimum_size = Vector2(0, 44)
+	no.pressed.connect(
+		func() -> void:
+			_close_destinations()
+			_coop.refuse_request(peer)
+	)
+	column.add_child(no)
 
 
 # --- The system "back" gesture (Android) -------------------------------------

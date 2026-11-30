@@ -14,8 +14,8 @@ Where the game stands against the original brief, and what to build next.
 | Dodge, spells, ranged | Buttons exist, no function yet |
 | World as islands, two biomes, exits with loading screens, locations | Done (locations are placeholders you cannot enter) |
 | Islands saved as seed plus changes | Seed only. Killed enemies and chopped trees come back |
-| Hosting and joining worlds, several characters and worlds | Menus done, no network connection yet |
-| Two-player co-op over Wi-Fi | Not started (the design is ready for it) |
+| Hosting and joining worlds, several characters and worlds | Join over Wi-Fi added (unverified) |
+| Two-player co-op over Wi-Fi | First version: see each other, fight slimes together, travel together (unverified) |
 | Inventory, equipment, loot, gold | Not started |
 | NPCs, dialogue, shops, taverns, quests | Not started |
 | Settlements with visible interiors | Planned |
@@ -73,3 +73,11 @@ mechanics (6) need the combat, items and dungeon to exist before they can be des
 - Cooldown wedge on the action buttons; screen shake, hit-stop and a pop of specks when slimes die.
 - HUD keeps clear of notches/rounded corners (display safe area).
 - Merchant buys plants and spare weapons; readable world labels; smaller inventory grid.
+
+## v0.22: joining a world (first version, unverified until tested on two phones)
+- Host: choosing "Host world" starts a server on the phone and announces it on the Wi-Fi once a second (UDP broadcast); the in-game menu shows the phone's address as a code.
+- Guest: "Join world" lists the worlds heard on the Wi-Fi (or type the code), sends its character to the host and shows the host's world.
+- The host runs everything. The guest sees the host and the slimes (sent 10 times a second), sends its own position and hits.
+- Experience and coins from a kill go to both players. Trees, plants and the merchant of a guest are local only: they do not change the host's world yet.
+- A bridge used by the host offers the guest to follow ("Follow" / "Not now" + a Follow button). A guest using a bridge asks the host.
+- Both phones must run the same build (the host refuses otherwise).
