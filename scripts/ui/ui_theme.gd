@@ -99,7 +99,37 @@ static func build() -> Theme:
 	theme.set_color("caret_color", "LineEdit", CREAM)
 
 	theme.set_stylebox("panel", "PanelContainer", flat(DARK, GOLD_DIM))
+
+	# Scrollbars: a thin dark groove with a bronze handle that turns gold when held.
+	for bar_type in ["VScrollBar", "HScrollBar"]:
+		var track := StyleBoxFlat.new()
+		track.bg_color = Color(0.06, 0.05, 0.05, 0.75)
+		track.set_corner_radius_all(4)
+		track.set_border_width_all(1)
+		track.border_color = Color(0.30, 0.24, 0.14)
+		track.content_margin_left = 4
+		track.content_margin_right = 4
+		track.content_margin_top = 4
+		track.content_margin_bottom = 4
+		theme.set_stylebox("scroll", bar_type, track)
+		theme.set_stylebox("scroll_focus", bar_type, track)
+		theme.set_stylebox("grabber", bar_type, _grabber(Color(0.50, 0.39, 0.20)))
+		theme.set_stylebox("grabber_highlight", bar_type, _grabber(Color(0.66, 0.52, 0.27)))
+		theme.set_stylebox("grabber_pressed", bar_type, _grabber(Color(0.86, 0.70, 0.35)))
 	return theme
+
+
+static func _grabber(color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(4)
+	style.set_border_width_all(1)
+	style.border_color = color.darkened(0.45)
+	style.content_margin_left = 4
+	style.content_margin_right = 4
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	return style
 
 
 static func parchment_style() -> StyleBoxTexture:

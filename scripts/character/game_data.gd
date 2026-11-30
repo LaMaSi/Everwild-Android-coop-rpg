@@ -56,3 +56,11 @@ static func sprites() -> Array:
 	if data is Dictionary and data.has("sprites"):
 		return data["sprites"]
 	return []
+
+
+## The colour swatches for character creation, from data/palette.json.
+static func palette() -> Array:
+	var data = load_json("res://data/palette.json")
+	if data is Dictionary and data.has("colors"):
+		return data["colors"]
+	return []

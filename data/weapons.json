@@ -11,7 +11,8 @@
       "cooldown": 0.45,
       "sprite": "short_sword",
       "knockback": 250,
-      "pivot_offset": 10
+      "pivot_offset": 10,
+      "held_sprite": "short_sword_held"
     }
   }
 }

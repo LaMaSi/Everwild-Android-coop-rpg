@@ -29,14 +29,14 @@ var _entries: Array = []
 var _stats: Dictionary = {}
 var _selected: Array = []
 var _sprite_id := "adventurer"
-var _hue_a := 0.0
-var _hue_b := 0.0
+var _color_a := ""
+var _color_b := ""
+var _palette: Array = []
+var _swatch_groups: Dictionary = {}
 var _sprites: Array = []
 var _icon_rects: Dictionary = {}
-var _slider_a: HSlider
-var _slider_b: HSlider
-var _slider_a_label: Label
-var _slider_b_label: Label
+var _color_a_label: Label
+var _color_b_label: Label
 
 var _scroll: ScrollContainer
 var _review: Control
@@ -60,6 +60,7 @@ func _ready() -> void:
 	_rules = GameData.rules()
 	_entries = GameData.feats_and_flaws()
 	_sprites = GameData.sprites()
+	_palette = GameData.palette()
 	if _sprites.is_empty():
 		_sprites = [{"id": "adventurer", "name": "Adventurer", "color_a": "Clothes", "color_b": "Hair"}]
 
@@ -238,30 +239,46 @@ func _build_icon_row() -> Control:
 		texture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
 		_icon_rects[id] = texture
 
-	# Two colour sliders for the chosen icon. What they colour depends on the icon.
-	_slider_a_label = _label("", 14)
-	box.add_child(_slider_a_label)
-	_slider_a = _make_slider()
-	_slider_a.value_changed.connect(_on_slider_changed)
-	box.add_child(_slider_a)
-	_slider_b_label = _label("", 14)
-	box.add_child(_slider_b_label)
-	_slider_b = _make_slider()
-	_slider_b.value_changed.connect(_on_slider_changed)
-	box.add_child(_slider_b)
-	_update_slider_labels()
+	# Two colour choices for the chosen icon. What they colour depends on the icon.
+	_color_a_label = _label("", 14)
+	box.add_child(_color_a_label)
+	box.add_child(_build_swatches("a"))
+	_color_b_label = _label("", 14)
+	box.add_child(_color_b_label)
+	box.add_child(_build_swatches("b"))
+	_update_color_labels()
 	return box
 
 
-func _make_slider() -> HSlider:
-	var slider := HSlider.new()
-	slider.min_value = 0.0
-	slider.max_value = 1.0
-	slider.step = 0.01
-	slider.value = 0.0
-	slider.custom_minimum_size = Vector2(0, 36)
-	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	return slider
+## A grid of colour swatches (plus a "Default" button) for colour region a or b.
+func _build_swatches(which: String) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 4)
+	flow.add_theme_constant_override("v_separation", 4)
+	box.add_child(flow)
+	var group := ButtonGroup.new()
+	_swatch_groups[which] = group
+	for entry in _palette:
+		var swatch := Button.new()
+		swatch.toggle_mode = true
+		swatch.button_group = group
+		swatch.custom_minimum_size = Vector2(36, 36)
+		swatch.tooltip_text = str(entry.get("name", ""))
+		var color := Color(str(entry.get("hex", "#ffffff")))
+		for style_name in ["normal", "hover"]:
+			swatch.add_theme_stylebox_override(style_name, UiTheme.flat(color, UiTheme.GOLD_DIM, 2, 4))
+		for style_name in ["pressed", "hover_pressed"]:
+			swatch.add_theme_stylebox_override(style_name, UiTheme.flat(color, Color(1.0, 0.92, 0.6), 4, 4))
+		swatch.pressed.connect(_on_swatch_pressed.bind(which, str(entry.get("hex", ""))))
+		flow.add_child(swatch)
+	var reset := Button.new()
+	reset.text = "Original colour"
+	reset.custom_minimum_size = Vector2(0, 36)
+	reset.pressed.connect(_on_swatch_pressed.bind(which, ""))
+	box.add_child(reset)
+	return box
 
 
 func _sprite_info(id: String) -> Dictionary:
@@ -271,16 +288,24 @@ func _sprite_info(id: String) -> Dictionary:
 	return {}
 
 
-func _update_slider_labels() -> void:
+func _update_color_labels() -> void:
 	var info := _sprite_info(_sprite_id)
-	_slider_a_label.text = "Colour: %s" % str(info.get("color_a", "Clothes"))
-	_slider_b_label.text = "Colour: %s" % str(info.get("color_b", "Hair"))
+	_color_a_label.text = "Colour: %s" % str(info.get("color_a", "Clothes"))
+	_color_b_label.text = "Colour: %s" % str(info.get("color_b", "Hair"))
 
 
-func _on_slider_changed(_value: float) -> void:
-	_hue_a = _slider_a.value
-	_hue_b = _slider_b.value
-	(_icon_rects[_sprite_id] as TextureRect).texture = CharacterSprites.texture(_sprite_id, _hue_a, _hue_b)
+func _on_swatch_pressed(which: String, hex: String) -> void:
+	if which == "a":
+		_color_a = hex
+	else:
+		_color_b = hex
+	if hex == "":
+		# "Original colour": show no swatch as chosen.
+		var group: ButtonGroup = _swatch_groups[which]
+		var chosen := group.get_pressed_button()
+		if chosen != null:
+			chosen.set_pressed_no_signal(false)
+	(_icon_rects[_sprite_id] as TextureRect).texture = CharacterSprites.texture(_sprite_id, _color_a, _color_b)
 
 
 func _build_points() -> Control:
@@ -618,11 +643,13 @@ func _on_icon_pressed(id: String) -> void:
 	# Restore the icon we are leaving, and start the new one with its own colours.
 	(_icon_rects[_sprite_id] as TextureRect).texture = CharacterSprites.texture(_sprite_id, 0.0, 0.0)
 	_sprite_id = id
-	_hue_a = 0.0
-	_hue_b = 0.0
-	_slider_a.set_value_no_signal(0.0)
-	_slider_b.set_value_no_signal(0.0)
-	_update_slider_labels()
+	_color_a = ""
+	_color_b = ""
+	for which in _swatch_groups:
+		var chosen: BaseButton = (_swatch_groups[which] as ButtonGroup).get_pressed_button()
+		if chosen != null:
+			chosen.set_pressed_no_signal(false)
+	_update_color_labels()
 
 
 func _on_name_changed(_text: String) -> void:
@@ -691,7 +718,7 @@ func _show_review() -> void:
 		)
 	)
 	_review_text.text = "\n".join(lines)
-	_review_icon.texture = CharacterSprites.texture(_sprite_id, _hue_a, _hue_b)
+	_review_icon.texture = CharacterSprites.texture(_sprite_id, _color_a, _color_b)
 	_scroll.visible = false
 	_review.visible = true
 
@@ -710,7 +737,7 @@ func _on_confirm_pressed() -> void:
 		"id": "%d-%d" % [int(Time.get_unix_time_from_system()), randi()],
 		"name": _name_edit.text.strip_edges(),
 		"sprite_id": _sprite_id,
-		"colors": {"a": _hue_a, "b": _hue_b},
+		"colors": {"a": _color_a, "b": _color_b},
 		"stats": _stats.duplicate(),
 		"feats": _selected.filter(func(id): return _entry(id).get("kind", "") == "feat"),
 		"flaws": _selected.filter(func(id): return _entry(id).get("kind", "") == "flaw"),

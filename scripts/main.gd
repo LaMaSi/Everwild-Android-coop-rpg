@@ -23,7 +23,7 @@ const SessionStore = preload("res://scripts/character/session_store.gd")
 const Stats = preload("res://scripts/character/character_stats.gd")
 const FloatingText = preload("res://scripts/world/floating_text.gd")
 const BadgeArrowScript = preload("res://scripts/ui/badge_arrow.gd")
-const XpBarScript = preload("res://scripts/ui/xp_bar.gd")
+const GradientBarScript = preload("res://scripts/ui/gradient_bar.gd")
 const CharacterSprites = preload("res://scripts/character/character_sprites.gd")
 const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 
@@ -296,10 +296,15 @@ func _build_panel(parent: Control) -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(scroll)
+	# A little space on the right, so the scrollbar does not touch the content.
+	var padding := MarginContainer.new()
+	padding.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	padding.add_theme_constant_override("margin_right", 12)
+	scroll.add_child(padding)
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 6)
-	scroll.add_child(content)
+	padding.add_child(content)
 
 	# Extra controls for a panel (the status panel's attribute rows) come first.
 	_panel_actions = VBoxContainer.new()
@@ -346,15 +351,15 @@ func _build_vitals_strip() -> Control:
 
 	var max_life: int = Stats.max_life(_character)
 	var max_mana: int = Stats.max_mana(_character)
-	_life_row = _make_bar("LP", Color(0.8, 0.2, 0.25), max_life, max_life)
+	_life_row = _make_bar("LP", Color(0.50, 0.09, 0.14), Color(0.90, 0.28, 0.32), max_life, max_life)
 	row.add_child(_life_row)
-	row.add_child(_make_bar("MP", Color(0.25, 0.4, 0.9), max_mana, max_mana))
+	row.add_child(_make_bar("MP", Color(0.14, 0.24, 0.55), Color(0.40, 0.62, 0.97), max_mana, max_mana))
 	_update_level_label()
 	_update_life_bar()
 	return strip
 
 
-func _make_bar(label_text: String, color: Color, current: int, maximum: int) -> Control:
+func _make_bar(label_text: String, color_left: Color, color_right: Color, current: int, maximum: int) -> Control:
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 6)
@@ -363,19 +368,11 @@ func _make_bar(label_text: String, color: Color, current: int, maximum: int) -> 
 	name_label.text = label_text
 	row.add_child(name_label)
 
-	var bar := ProgressBar.new()
-	bar.max_value = maximum
-	bar.value = current
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 14)
+	var bar := GradientBarScript.new()
+	bar.configure(color_left, color_right, 14.0)
+	bar.set_progress(current, maximum)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.2, 0.2, 0.24)
-	bar.add_theme_stylebox_override("fill", fill)
-	bar.add_theme_stylebox_override("background", back)
 	row.add_child(bar)
 
 	var value_label := Label.new()
@@ -388,7 +385,8 @@ func _make_bar(label_text: String, color: Color, current: int, maximum: int) -> 
 
 
 func _build_xp_bar() -> Control:
-	_xp_bar = XpBarScript.new()
+	_xp_bar = GradientBarScript.new()
+	_xp_bar.configure(Color(0.30, 0.35, 0.60), Color(0.62, 0.70, 0.96), 5.0)
 	_update_xp_bar()
 	return _xp_bar
 
@@ -877,10 +875,9 @@ func _on_health_changed(_current: int, _maximum: int) -> void:
 func _update_life_bar() -> void:
 	if _life_row == null or _player == null:
 		return
-	var bar: ProgressBar = _life_row.get_meta("bar")
+	var bar: Control = _life_row.get_meta("bar")
 	var value_label: Label = _life_row.get_meta("value_label")
-	bar.max_value = _player.max_health
-	bar.value = _player.health
+	bar.set_progress(_player.health, _player.max_health)
 	value_label.text = "%d/%d" % [_player.health, _player.max_health]
 
 

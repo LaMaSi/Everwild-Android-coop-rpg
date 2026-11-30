@@ -13,6 +13,8 @@ const SPEED := 140.0
 const WEAPON_DIR := "res://assets/weapons/"
 const BASE_OFFSET_Y := -14.0
 const HIT_INVULNERABLE_TIME := 0.8
+## Enemies closer than this are always hit by a swing, in any direction.
+const CLOSE_HIT_DISTANCE := 30.0
 ## Where the weapon is held, per character sprite (the right hand), in pixels
 ## from the feet. Sprites not listed use DEFAULT_HAND.
 const DEFAULT_HAND := Vector2(9, -7)
@@ -70,7 +72,6 @@ func setup(sprite_id: String, texture: Texture2D) -> void:
 	_held_sprite = Sprite2D.new()
 	_held_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_held_sprite.offset = Vector2(0, -16)
-	_held_sprite.scale = Vector2(0.6, 0.6)
 	add_child(_held_sprite)
 
 	var shape := CollisionShape2D.new()
@@ -88,7 +89,10 @@ func set_weapon(new_weapon: Dictionary, damage: int) -> void:
 	var path := WEAPON_DIR + str(new_weapon.get("sprite", "short_sword")) + ".png"
 	if _weapon_sprite != null and ResourceLoader.exists(path):
 		_weapon_sprite.texture = load(path)
-		_held_sprite.texture = _weapon_sprite.texture
+	# The carried weapon is a smaller picture at the same pixel size as the swing.
+	var held_path := WEAPON_DIR + str(new_weapon.get("held_sprite", new_weapon.get("sprite", "short_sword"))) + ".png"
+	if _held_sprite != null and ResourceLoader.exists(held_path):
+		_held_sprite.texture = load(held_path)
 
 
 func set_health_values(maximum: int, current: int = -1) -> void:
@@ -148,11 +152,14 @@ func _apply_hits(angle: float, arc: float) -> void:
 		return
 	var reach := float(weapon.get("reach", 34.0))
 	var origin := _weapon_node.global_position
+	var body_center := global_position + Vector2(0, -10)
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		var to_enemy: Vector2 = enemy.global_position + Vector2(0, -8) - origin
 		if to_enemy.length() > reach + 10.0:
 			continue
-		if absf(angle_difference(angle, to_enemy.angle())) <= arc * 0.5 + 0.2:
+		# An enemy right up against the player is hit whichever way they face.
+		var point_blank := body_center.distance_to(enemy.global_position + Vector2(0, -8)) < CLOSE_HIT_DISTANCE
+		if point_blank or absf(angle_difference(angle, to_enemy.angle())) <= arc * 0.5 + 0.2:
 			enemy.take_damage(attack_damage, to_enemy.normalized(), float(weapon.get("knockback", 140.0)))
 
 
@@ -196,6 +203,9 @@ func _process(delta: float) -> void:
 	else:
 		var breath := int(_anim_time / 0.6) % 2
 		offset.y += 1.0 * breath
+	# Line the picture up with the 2-unit art-pixel grid of the world.
+	var snap := (global_position / 2.0).round() * 2.0 - global_position
+	offset += snap
 	_sprite.offset = offset
 
 	if absf(velocity.x) > 1.0 and _knockback_time <= 0.0:

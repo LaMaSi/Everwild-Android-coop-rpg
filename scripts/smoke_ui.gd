@@ -18,7 +18,7 @@ func _ready() -> void:
 		"id": "csmoke",
 		"name": "Smoke",
 		"sprite_id": "wizard",
-		"colors": {"a": 0.3, "b": 0.6},
+		"colors": {"a": "#c04040", "b": "#e0d040"},
 		"stats":
 		{"constitution": 3, "strength": 3, "dexterity": 2, "intelligence": 4, "wisdom": 2, "charisma": 1},
 		"feats": ["born_warrior"],

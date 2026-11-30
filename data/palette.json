@@ -1,0 +1,125 @@
+{
+  "_note": "Colour swatches for the character creation screen: 3 shades (light, medium, dark) of 6 base colours, plus white, black and greys. Eight per row.",
+  "colors": [
+    {
+      "id": "red_light",
+      "name": "Light red",
+      "hex": "#ff8c8c"
+    },
+    {
+      "id": "orange_light",
+      "name": "Light orange",
+      "hex": "#ffbc8c"
+    },
+    {
+      "id": "yellow_light",
+      "name": "Light yellow",
+      "hex": "#ffed8c"
+    },
+    {
+      "id": "green_light",
+      "name": "Light green",
+      "hex": "#8fff8c"
+    },
+    {
+      "id": "blue_light",
+      "name": "Light blue",
+      "hex": "#8cbaff"
+    },
+    {
+      "id": "purple_light",
+      "name": "Light purple",
+      "hex": "#da8cff"
+    },
+    {
+      "id": "light_grey",
+      "name": "Light grey",
+      "hex": "#bfbfc4"
+    },
+    {
+      "id": "white",
+      "name": "White",
+      "hex": "#f7f7f7"
+    },
+    {
+      "id": "red_medium",
+      "name": "Medium red",
+      "hex": "#d93636"
+    },
+    {
+      "id": "orange_medium",
+      "name": "Medium orange",
+      "hex": "#d97a36"
+    },
+    {
+      "id": "yellow_medium",
+      "name": "Medium yellow",
+      "hex": "#d9bf36"
+    },
+    {
+      "id": "green_medium",
+      "name": "Medium green",
+      "hex": "#39d936"
+    },
+    {
+      "id": "blue_medium",
+      "name": "Medium blue",
+      "hex": "#3677d9"
+    },
+    {
+      "id": "purple_medium",
+      "name": "Medium purple",
+      "hex": "#a536d9"
+    },
+    {
+      "id": "grey",
+      "name": "Grey",
+      "hex": "#808086"
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "hex": "#16161a"
+    },
+    {
+      "id": "red_dark",
+      "name": "Dark red",
+      "hex": "#731717"
+    },
+    {
+      "id": "orange_dark",
+      "name": "Dark orange",
+      "hex": "#733e17"
+    },
+    {
+      "id": "yellow_dark",
+      "name": "Dark yellow",
+      "hex": "#736417"
+    },
+    {
+      "id": "green_dark",
+      "name": "Dark green",
+      "hex": "#197317"
+    },
+    {
+      "id": "blue_dark",
+      "name": "Dark blue",
+      "hex": "#173c73"
+    },
+    {
+      "id": "purple_dark",
+      "name": "Dark purple",
+      "hex": "#551773"
+    },
+    {
+      "id": "dark_grey",
+      "name": "Dark grey",
+      "hex": "#404046"
+    },
+    {
+      "id": "deep_black",
+      "name": "Deep black",
+      "hex": "#08080a"
+    }
+  ]
+}

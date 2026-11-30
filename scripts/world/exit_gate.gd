@@ -18,6 +18,13 @@ func _ready() -> void:
 	add_child(shape)
 	body_entered.connect(_on_body_entered)
 
+	var dock: Texture2D = load("res://assets/world/dock.png")
+	var sprite := Sprite2D.new()
+	sprite.texture = dock
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.offset = Vector2(0, -dock.get_height() / 2.0)
+	add_child(sprite)
+
 	var label := Label.new()
 	label.text = "> " + str(info.get("to_name", "?"))
 	label.add_theme_font_size_override("font_size", 10)
@@ -34,12 +41,3 @@ func _ready() -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group("players"):
 		entered.emit(info)
-
-
-func _draw() -> void:
-	# A small wooden dock with two posts.
-	draw_rect(Rect2(-18, -10, 36, 18), Color(0.45, 0.31, 0.18))
-	for i in 3:
-		draw_line(Vector2(-18 + 12 * i, -10), Vector2(-18 + 12 * i, 8), Color(0.30, 0.20, 0.11), 2.0)
-	draw_rect(Rect2(-20, -22, 4, 14), Color(0.30, 0.20, 0.11))
-	draw_rect(Rect2(16, -22, 4, 14), Color(0.30, 0.20, 0.11))

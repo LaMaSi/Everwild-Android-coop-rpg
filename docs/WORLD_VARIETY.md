@@ -86,3 +86,73 @@ colours live in), so a new biome is mostly data.
 
 POIs and events are part of the host's world state. Rewards go to whoever uses them; shared
 experience works as already designed.
+
+
+## Update after playtest feedback
+
+### Buildings: interiors you can see (decision)
+
+Buildings are **not just menus**. Inside you see the NPCs, and you can sit on a chair or lie in
+a bed. Two ways to build that, and the choice:
+
+- **In-place interiors (chosen first).** A building on the island is a walled footprint of
+  tiles with a door. Its roof is drawn over the top and fades out when the player walks in, so
+  the room and everything in it is visible. No loading, the NPC schedule keeps running, and
+  the island map stays one piece. A hamlet building is about 6x5 tiles inside (so a village
+  takes more ground than the icons did).
+  Cost: furniture pictures, a "sit" and "lie down" interaction (the character snaps to the
+  seat or bed and plays a resting pose), roofs that fade, and NPC routines that include sitting
+  and sleeping. About 15 to 20 nodes per building, which is affordable (a village of 8
+  buildings is about 150 nodes).
+- **Transition into an interior map (fallback).** Same furniture and NPCs, but in a small
+  separate map entered through the door with a short fade. Choose this if in-place interiors
+  turn out too heavy or fiddly. The interior contents and interactions are identical, so
+  almost all the work carries over either way.
+
+### Paths should not give everything away
+
+Paths are partial, not a map:
+- Only some exits and some points of interest are connected.
+- Paths **fade out and break up** in places (patches of worn ground, a gap, a bend that
+  vanishes into grass), with noise deciding where.
+- A few **dead-end trails** lead nowhere, or to something small.
+- Some points of interest (the best ones) have no path at all.
+Rule of thumb: about 60 percent of a path's length is visible, and no more than half the
+points of interest on an island are reachable by path.
+
+### Ground dressing can be harvested later
+
+Dressing (flowers, herbs, mushrooms, berries, reeds, snow lilies) is stored as a type per tile
+and drawn on a tile layer, so it is nearly free. When the player comes within a few tiles of a
+harvestable type, a small interactive object appears on it (the tile layer hides it); pressing
+Interact gathers it and the tile changes (picked herb, stump). Harvested tiles are saved with the
+island as changes to the seed, and regrow after a while. Uses: herbs for healing and the
+Herbalist feat, mushrooms and berries for food, flowers for gifts and quests.
+
+### Points of interest, refined
+
+Each point of interest has a purpose, a risk, a reward and a way to be used again:
+
+| Point of interest | What you do | Risk | Reward | Returns? |
+|---|---|---|---|---|
+| Camp site | Rest by the fire | None | Slow heal; a traveller sometimes sells one item | Yes |
+| Shrine | Pray or leave an offering | A small cost | A temporary buff for the island | Once a day |
+| Ruins | Clear the guards, open the chest | Slimes and later worse | A chest with a weapon, gold or a map piece | Once |
+| Herb patch / ore vein | Gather by hand | None | Crafting and healing materials | Regrows |
+| Abandoned house | Search, read a note | A trap now and then | A small item, a hint about another place | Once |
+| Fishing spot / well | Interact | None | Food, a rare item, a rumour | Yes |
+| Bandit camp | Fight | Medium | A chest, quest items, safer roads | Reappears later |
+| Cave mouth | Enter | High | A dungeon | Yes |
+
+### Life, refined
+
+- **Wildlife** has moods: rabbits and birds flee, deer watch you and bolt, foxes follow at a
+  distance, wolves hunt at night or in groups. They give the world movement without being a
+  fight.
+- **Travellers**: a merchant on a route between settlements (you find them at different
+  places on different days), a lost villager who needs escorting, a wandering knight who
+  trades rumours.
+- **Patrols and camps**: bandit patrols walk between their camp and a road. Defeating a
+  camp makes the nearby roads safer, which changes the island.
+- **Mood of the island**: each island has a feel (quiet meadow, wind-swept coast, haunted
+  frost) set by what it contains, so no two islands play alike.

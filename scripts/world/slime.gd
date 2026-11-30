@@ -19,6 +19,10 @@ const JUMP_TIME := 0.35
 const JUMP_SPEED := 140.0
 const RECOVER_TIME := 0.95
 const WANDER_SPEED := 45.0
+## A slime that comes closer than this to a player is nudged away, so it never
+## stands inside the character's picture.
+const PERSONAL_SPACE := 30.0
+const PUSH_SPEED := 110.0
 
 var max_health := 6
 var health := 6
@@ -106,7 +110,7 @@ func _physics_process(delta: float) -> void:
 
 	match _state:
 		"idle":
-			velocity = Vector2.ZERO
+			velocity = _away_from_target(target_distance)
 			if target_distance < detect_radius:
 				_set_state("windup")
 			elif _state_time > _idle_delay:
@@ -127,13 +131,21 @@ func _physics_process(delta: float) -> void:
 				_set_state("jump")
 		"jump":
 			velocity = _hop_dir * JUMP_SPEED
-			if not _hit_done and target_distance < 20.0:
+			if not _hit_done and target_distance < 22.0:
 				_hit_done = true
 				_target.take_damage(contact_damage, _hop_dir)
-			if _state_time >= JUMP_TIME:
+				# Bounce back off the player after hitting them.
+				_knockback = -_hop_dir * 150.0
+				_set_state("recoil")
+			elif _state_time >= JUMP_TIME:
+				_set_state("recover")
+		"recoil":
+			_knockback = _knockback.move_toward(Vector2.ZERO, 650.0 * delta)
+			velocity = _knockback
+			if _state_time >= 0.25:
 				_set_state("recover")
 		"recover":
-			velocity = Vector2.ZERO
+			velocity = _away_from_target(target_distance)
 			if _state_time >= RECOVER_TIME:
 				_set_state("windup" if target_distance < detect_radius * 1.4 else "idle")
 		"hurt":
@@ -143,6 +155,13 @@ func _physics_process(delta: float) -> void:
 				_set_state("windup" if target_distance < detect_radius * 1.4 else "idle")
 	move_and_slide()
 	_animate()
+
+
+## A gentle push away from the player while resting too close to them.
+func _away_from_target(target_distance: float) -> Vector2:
+	if _target == null or target_distance >= PERSONAL_SPACE:
+		return Vector2.ZERO
+	return (global_position - _target.global_position).normalized() * PUSH_SPEED
 
 
 ## Squash and stretch, so the warning and the jump are easy to read.
@@ -164,7 +183,9 @@ func _animate() -> void:
 		_:
 			scale_now = Vector2(1.0, 1.0 + 0.04 * sin(Time.get_ticks_msec() * 0.004))
 	_sprite.scale = scale_now
-	_sprite.offset = Vector2(0, -14 - lift)
+	# Line the picture up with the 2-unit art-pixel grid of the world.
+	var snap := (global_position / 2.0).round() * 2.0 - global_position
+	_sprite.offset = Vector2(0, -14 - lift) + snap
 	_sprite.modulate = Color(1.6, 1.6, 1.6) if _state == "hurt" and _state_time < 0.1 else Color.WHITE
 
 
@@ -196,5 +217,7 @@ func _die() -> void:
 
 func _draw() -> void:
 	if health < max_health and _state != "dead":
-		draw_rect(Rect2(-10, -34, 20, 3), Color(0.1, 0.1, 0.1))
-		draw_rect(Rect2(-10, -34, 20.0 * float(health) / float(max_health), 3), Color(0.85, 0.2, 0.2))
+		# Drawn in whole art pixels (2 units), like everything else in the world.
+		var filled := floorf(10.0 * float(health) / float(max_health)) * 2.0
+		draw_rect(Rect2(-10, -36, 20, 4), Color(0.1, 0.1, 0.1))
+		draw_rect(Rect2(-10, -36, filled, 4), Color(0.85, 0.2, 0.2))

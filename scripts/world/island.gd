@@ -86,8 +86,14 @@ func bounds() -> Rect2:
 	return Rect2(0, 0, cols * TILE, rows * TILE)
 
 
+## Snaps a position to the 2-unit art-pixel grid, so everything lines up with the
+## pixel art (characters, props and tiles all use 2x2-unit art pixels).
+func _snap(position_in_world: Vector2) -> Vector2:
+	return (position_in_world / 2.0).round() * 2.0
+
+
 func tile_center(tile: Vector2i) -> Vector2:
-	return Vector2((tile.x + 0.5) * TILE, (tile.y + 0.9) * TILE)
+	return _snap(Vector2((tile.x + 0.5) * TILE, (tile.y + 0.9) * TILE))
 
 
 func spawn_for_exit(exit_id: int) -> Vector2:
@@ -259,11 +265,12 @@ func _make_tileset() -> TileSet:
 	texture_rng.seed = 99
 	for i in colors.size():
 		var base: Color = colors[i]
-		for by in 8:
-			for bx in 8:
-				var shade := 0.93 + texture_rng.randf() * 0.14
+		# Blocks of 2x2 units: the same pixel size as the character art.
+		for by in 16:
+			for bx in 16:
+				var shade := 0.95 + texture_rng.randf() * 0.10
 				var block := Color(base.r * shade, base.g * shade, base.b * shade, 1.0)
-				image.fill_rect(Rect2i(i * TILE + bx * 4, by * 4, 4, 4), block)
+				image.fill_rect(Rect2i(i * TILE + bx * 2, by * 2, 2, 2), block)
 	var source := TileSetAtlasSource.new()
 	source.texture = ImageTexture.create_from_image(image)
 	source.texture_region_size = Vector2i(TILE, TILE)
@@ -396,6 +403,7 @@ func _place_locations() -> void:
 			var location = LocationScript.new()
 			location.kind = str(entry[0])
 			location.display_name = str(entry[1])
+			location.biome_id = str(spec["biome"])
 			location.position = tile_center(tile)
 			_entities.add_child(location)
 			_reserved.append(tile)
@@ -417,9 +425,9 @@ func _scatter_props() -> void:
 				continue
 			var prop = PropScript.new()
 			prop.kind = "tree" if roll < tree_density else "rock"
-			prop.palette = _biome
+			prop.biome_id = str(spec["biome"])
 			var jitter := Vector2(_rng.randf_range(-8.0, 8.0), _rng.randf_range(-6.0, 6.0))
-			prop.position = Vector2((x + 0.5) * TILE, (y + 1) * TILE - 4) + jitter
+			prop.position = _snap(Vector2((x + 0.5) * TILE, (y + 1) * TILE - 4) + jitter)
 			_entities.add_child(prop)
 			prop_count += 1
 
