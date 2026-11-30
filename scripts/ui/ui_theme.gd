@@ -74,6 +74,35 @@ static func body_font() -> Font:
 	return _body_font
 
 
+## A name shown in the world (islands, places, the merchant): bold pixel font on
+## a dark plate, so it reads against grass, sand and snow alike. `y` is the
+## top of the plate relative to the object; it is centred on the object.
+static func world_label(text: String, y: float) -> Label:
+	var label := Label.new()
+	label.text = text
+	var font := title_font()
+	label.add_theme_font_override("font", font)
+	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_color_override("font_color", Color(1.0, 0.96, 0.82))
+	label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.02))
+	label.add_theme_constant_override("outline_size", 2)
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.07, 0.05, 0.04, 0.72)
+	plate.set_corner_radius_all(3)
+	plate.content_margin_left = 5
+	plate.content_margin_right = 5
+	plate.content_margin_top = 1
+	plate.content_margin_bottom = 1
+	label.add_theme_stylebox_override("normal", plate)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 12.0
+	label.size = Vector2(width, 20)
+	label.position = Vector2(-width * 0.5, y)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.z_index = 50
+	return label
+
+
 ## How many screen pixels one base unit of the interface covers (set at start).
 static var ui_scale := 3.0
 

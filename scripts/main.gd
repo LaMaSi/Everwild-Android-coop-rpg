@@ -1157,8 +1157,8 @@ func _weapon_line(weapon: Dictionary) -> String:
 	return "Damage %d, reach %d, swing %.2f s" % [damage, int(weapon.get("reach", 40)), float(weapon.get("cooldown", 0.5))]
 
 
-const SLOT_SIZE := 70.0
-const SLOT_COLUMNS := 4
+const SLOT_SIZE := 46.0
+const SLOT_COLUMNS := 6
 
 
 ## One square of the inventory grid: a picture, a count and a marker if equipped.
@@ -1177,7 +1177,7 @@ func _make_slot(icon_path: String, count: int, equipped: bool, selected: bool, h
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(picture)
-		picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+		picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
 	else:
 		slot.disabled = true
 	if count > 1:
@@ -1217,10 +1217,11 @@ func _show_inventory() -> void:
 	var weapons := GameData.weapons()
 	var item_data := GameData.items()
 	var equipped := Stats.equipped_weapon_id(_character)
+	_add_inventory_details(weapons, item_data, equipped)
 	var grid := GridContainer.new()
 	grid.columns = SLOT_COLUMNS
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
 	var used := 0
 	for weapon_id in Stats.owned_weapons(_character):
 		var weapon: Dictionary = weapons.get(str(weapon_id), {})
@@ -1244,32 +1245,47 @@ func _show_inventory() -> void:
 		grid.add_child(empty)
 	_panel_actions.add_child(grid)
 
-	# The chosen slot: what it is, and what can be done with it.
+
+## The chosen slot: what it is and what can be done with it. It is shown above
+## the grid, so its button never scrolls out of view.
+func _add_inventory_details(weapons: Dictionary, item_data: Dictionary, equipped: String) -> void:
 	var parts := _selected_slot.split(":")
 	if parts.size() != 2:
 		_panel_actions.add_child(UiTheme.ink_label("Tap something to see what it does.", 14))
 		return
 	var what := parts[0]
 	var id := parts[1]
+	var title := ""
+	var text := ""
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(88, 40)
 	if what == "w" and weapons.has(id):
 		var weapon: Dictionary = weapons[id]
-		_panel_actions.add_child(UiTheme.ink_label(str(weapon.get("name", id)), 16))
-		_panel_actions.add_child(UiTheme.ink_label("%s\n%s" % [_weapon_line(weapon), str(weapon.get("description", ""))], 14))
-		var equip := Button.new()
-		equip.text = "Equipped" if id == equipped else "Equip"
-		equip.disabled = id == equipped
-		equip.custom_minimum_size = Vector2(0, 40)
-		equip.pressed.connect(_equip_weapon.bind(id))
-		_panel_actions.add_child(equip)
+		title = str(weapon.get("name", id))
+		text = "%s\n%s" % [_weapon_line(weapon), str(weapon.get("description", ""))]
+		button.text = "Equipped" if id == equipped else "Equip"
+		button.disabled = id == equipped
+		button.pressed.connect(_equip_weapon.bind(id))
 	elif what == "i" and item_data.has(id) and Stats.item_count(_character, id) > 0:
 		var info: Dictionary = item_data[id]
-		_panel_actions.add_child(UiTheme.ink_label(str(info.get("name", id)), 16))
-		_panel_actions.add_child(UiTheme.ink_label(str(info.get("description", "")), 14))
-		var use := Button.new()
-		use.text = "Use"
-		use.custom_minimum_size = Vector2(0, 40)
-		use.pressed.connect(_use_item.bind(id))
-		_panel_actions.add_child(use)
+		title = str(info.get("name", id))
+		text = str(info.get("description", ""))
+		button.text = "Use"
+		button.pressed.connect(_use_item.bind(id))
+	else:
+		button.queue_free()
+		_panel_actions.add_child(UiTheme.ink_label("Tap something to see what it does.", 14))
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_child(UiTheme.ink_label(title, 15))
+	column.add_child(UiTheme.ink_label(text, 12))
+	row.add_child(column)
+	button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(button)
+	_panel_actions.add_child(row)
 
 
 func _equip_weapon(weapon_id: String) -> void:

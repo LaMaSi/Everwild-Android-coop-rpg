@@ -44,15 +44,4 @@ func _ready() -> void:
 	_add_block(Vector2(24, 10), 22.0, 0.0)
 	_add_block(Vector2(14, 8), 4.0, 12.0)
 
-	var label := Label.new()
-	label.text = display_name
-	label.add_theme_font_size_override("font_size", 16)
-	label.add_theme_font_override("font", UiTheme.body_font())
-	label.add_theme_color_override("font_color", Color(0.98, 0.93, 0.78))
-	label.add_theme_color_override("font_outline_color", Color(0.10, 0.06, 0.04))
-	label.add_theme_constant_override("outline_size", 1)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.size = Vector2(180, 18)
-	label.position = Vector2(-90, -52)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(label)
+	add_child(UiTheme.world_label(display_name, -54))
