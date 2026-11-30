@@ -50,6 +50,13 @@ func _ready() -> void:
 	await get_tree().process_frame
 	menu.call("_choose_world", world)
 	await get_tree().process_frame
+	menu.call("_ask_delete", "character", character)
+	await get_tree().process_frame
+	menu.call("_start_flow", "host")
+	menu.call("_ask_delete", "world", world)
+	await get_tree().process_frame
+	menu.call("_choose_world", world)
+	await get_tree().process_frame
 	menu.call("_start_creation")
 	await get_tree().process_frame
 	menu.call("_on_creation_cancelled")

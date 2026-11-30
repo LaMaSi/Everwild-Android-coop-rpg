@@ -75,6 +75,9 @@ var _status_glow: Panel
 var _status_tween: Tween
 var _panel_tween: Tween
 var _panel_open := false
+## Attribute points the player has placed but not yet confirmed: stat -> count.
+var _pending: Dictionary = {}
+var _prompt: PanelContainer
 var _status_button: Button
 var _status_arrow: Control
 var _active_panel := ""
@@ -97,6 +100,9 @@ var _move_dir := Vector2.ZERO
 
 
 func _ready() -> void:
+	# How big one interface unit is on this phone: pixel-font sizes are chosen from it.
+	var window_size := get_window().size
+	UiTheme.ui_scale = maxf(1.0, minf(float(window_size.x) / 360.0, float(window_size.y) / 720.0))
 	theme = UiTheme.build()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Store.migrate_legacy()
@@ -161,6 +167,8 @@ func _teardown_game() -> void:
 	_status_tween = null
 	_panel_tween = null
 	_panel_open = false
+	_pending.clear()
+	_prompt = null
 	_panel = null
 	_active_panel = ""
 	_traveling = false
@@ -169,6 +177,9 @@ func _teardown_game() -> void:
 
 func _open_menu(in_game: bool) -> void:
 	if _menu != null:
+		return
+	if _pending_total() > 0:
+		_after_pending_decision(_open_menu.bind(in_game))
 		return
 	if _game_root != null:
 		_game_root.visible = false
@@ -180,6 +191,7 @@ func _open_menu(in_game: bool) -> void:
 	_menu = MainMenuScript.new()
 	_menu.in_game = in_game
 	_menu.current_world = _world_record
+	_menu.current_character_id = str(_character.get("id", ""))
 	_menu.closed.connect(_close_menu)
 	_menu.host_chosen.connect(_on_host_chosen)
 	add_child(_menu)
@@ -237,7 +249,7 @@ func _build_world_area() -> Control:
 	_toast_label.visible = false
 	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.add_theme_font_size_override("font_size", 18)
+	_toast_label.add_theme_font_size_override("font_size", UiTheme.fs(18))
 	_toast_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_toast_label.add_theme_constant_override("outline_size", 5)
 	area.add_child(_toast_label)
@@ -246,6 +258,8 @@ func _build_world_area() -> Control:
 	_debug_label = Label.new()
 	_debug_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_debug_label.add_theme_font_size_override("font_size", 10)
+	# The benchmark line is long, so it keeps a small plain font.
+	_debug_label.add_theme_font_override("font", ThemeDB.fallback_font)
 	_debug_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_debug_label.add_theme_constant_override("outline_size", 3)
 	_debug_label.position = Vector2(6, 4)
@@ -345,7 +359,7 @@ func _build_vitals_strip() -> Control:
 	margin.add_child(row)
 
 	_level_label = Label.new()
-	_level_label.add_theme_font_size_override("font_size", 13)
+	_level_label.add_theme_font_size_override("font_size", UiTheme.fs(13))
 	_level_label.add_theme_color_override("font_color", UiTheme.GOLD)
 	row.add_child(_level_label)
 
@@ -377,7 +391,7 @@ func _make_bar(label_text: String, color_left: Color, color_right: Color, curren
 
 	var value_label := Label.new()
 	value_label.text = "%d/%d" % [current, maximum]
-	value_label.add_theme_font_size_override("font_size", 12)
+	value_label.add_theme_font_size_override("font_size", UiTheme.fs(12))
 	row.add_child(value_label)
 	row.set_meta("bar", bar)
 	row.set_meta("value_label", value_label)
@@ -394,6 +408,11 @@ func _build_xp_bar() -> Control:
 func _update_xp_bar() -> void:
 	if not is_instance_valid(_xp_bar):
 		return
+	# The same green as the Status button while there are points to spend.
+	if Stats.unspent_points(_character) > 0:
+		_xp_bar.configure(Color(0.16, 0.50, 0.32), Color(0.45, 0.95, 0.60), 5.0)
+	else:
+		_xp_bar.configure(Color(0.30, 0.35, 0.60), Color(0.62, 0.70, 0.96), 5.0)
 	if Stats.is_max_level(_character):
 		_xp_bar.set_progress(1.0, 1.0)
 	else:
@@ -406,6 +425,7 @@ func _update_status_badge() -> void:
 	if not is_instance_valid(_status_button):
 		return
 	var has_points := Stats.unspent_points(_character) > 0
+	_update_xp_bar()
 	_status_arrow.visible = has_points
 	_status_glow.visible = has_points
 	if has_points:
@@ -488,7 +508,11 @@ func _build_menu_strip() -> Control:
 		button.text = entry[1]
 		button.custom_minimum_size = Vector2(0, 40)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 14)
+		button.add_theme_font_size_override("font_size", UiTheme.fs(14))
+		UiTheme.compact(button)
+		if entry[0] == "menu":
+			# The dots come from the headline font, which has them.
+			button.add_theme_font_override("font", UiTheme.title_font())
 		if entry[0] == "menu":
 			button.pressed.connect(_open_menu.bind(true))
 		else:
@@ -506,7 +530,7 @@ func _build_menu_strip() -> Control:
 			content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			var status_text := Label.new()
 			status_text.text = str(entry[1])
-			status_text.add_theme_font_size_override("font_size", 14)
+			status_text.add_theme_font_size_override("font_size", UiTheme.fs(14))
 			status_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			status_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			content.add_child(status_text)
@@ -608,6 +632,10 @@ func _toast(text: String) -> void:
 
 
 func _toggle_panel(panel_id: String) -> void:
+	# Leaving the status panel with unconfirmed points asks what to do with them.
+	if _active_panel == "character" and _pending_total() > 0:
+		_after_pending_decision(_toggle_panel.bind(panel_id))
+		return
 	if _active_panel == panel_id:
 		_close_panel()
 		return
@@ -627,6 +655,9 @@ func _toggle_panel(panel_id: String) -> void:
 
 
 func _close_panel() -> void:
+	if _pending_total() > 0:
+		_after_pending_decision(_close_panel)
+		return
 	_active_panel = ""
 	if _panel_open:
 		_panel_open = false
@@ -697,46 +728,170 @@ func _character_text() -> String:
 
 ## The character sheet: details as text, then the attributes. With unspent
 ## points (earned by levelling up) each attribute gets a "+" button.
+func _pending_total() -> int:
+	var total := 0
+	for stat in _pending:
+		total += int(_pending[stat])
+	return total
+
+
+## The status panel. Points are placed with "+" and taken back with "-", and only
+## count once confirmed (the Confirm button, or when leaving the panel).
 func _show_sheet() -> void:
 	_panel_title.text = "Status"
 	_panel_body.text = _character_text()
 	_clear_panel_actions()
-	var points := Stats.unspent_points(_character)
+	var unspent := Stats.unspent_points(_character)
+	var points_left := unspent - _pending_total()
 	var heading := "Attributes"
-	if points > 0:
-		heading += "   (%d point%s to spend)" % [points, "" if points == 1 else "s"]
-	var heading_label := UiTheme.ink_label(heading, 16)
-	_panel_actions.add_child(heading_label)
+	if unspent > 0:
+		heading += "   (%d point%s to place)" % [points_left, "" if points_left == 1 else "s"]
+	_panel_actions.add_child(UiTheme.ink_label(heading, 16))
 	var rules := GameData.rules()
 	var info: Dictionary = rules.get("stat_info", {})
 	var cap := int(rules.get("stat_cap", 10))
-	for stat in rules.get("stats", []):
-		var row := HBoxContainer.new()
+	for stat_variant in rules.get("stats", []):
+		var stat := str(stat_variant)
 		var stat_info: Dictionary = info.get(stat, {})
-		var name_label := UiTheme.ink_label(str(stat_info.get("name", str(stat).capitalize())), 16)
+		var added := int(_pending.get(stat, 0))
+		var current := Stats.attribute(_character, stat)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var name_label := UiTheme.ink_label(str(stat_info.get("name", stat.capitalize())), 16)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(name_label)
-		row.add_child(UiTheme.ink_label(str(Stats.attribute(_character, str(stat))), 16, false))
-		if points > 0 and Stats.attribute(_character, str(stat)) < cap:
+		if unspent > 0:
+			var minus := Button.new()
+			minus.text = "-"
+			minus.custom_minimum_size = Vector2(40, 34)
+			minus.disabled = added <= 0
+			minus.pressed.connect(_change_pending.bind(stat, -1))
+			row.add_child(minus)
+		var value_text := str(current + added)
+		var value_label := UiTheme.ink_label(value_text, 16, false)
+		value_label.custom_minimum_size = Vector2(30, 0)
+		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		value_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if added > 0:
+			value_label.add_theme_color_override("font_color", Color(0.10, 0.45, 0.20))
+		row.add_child(value_label)
+		if unspent > 0:
 			var plus := Button.new()
 			plus.text = "+"
-			plus.custom_minimum_size = Vector2(44, 36)
-			plus.pressed.connect(_spend_point.bind(str(stat)))
+			plus.custom_minimum_size = Vector2(40, 34)
+			plus.disabled = points_left <= 0 or current + added >= cap
+			plus.pressed.connect(_change_pending.bind(stat, 1))
 			row.add_child(plus)
 		_panel_actions.add_child(row)
+	if _pending_total() > 0:
+		var buttons := HBoxContainer.new()
+		buttons.add_theme_constant_override("separation", 8)
+		var confirm := Button.new()
+		confirm.text = "Confirm"
+		confirm.custom_minimum_size = Vector2(0, 40)
+		confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		confirm.pressed.connect(_confirm_pending)
+		buttons.add_child(confirm)
+		var reset := Button.new()
+		reset.text = "Reset"
+		reset.custom_minimum_size = Vector2(0, 40)
+		reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		reset.pressed.connect(_discard_pending)
+		buttons.add_child(reset)
+		_panel_actions.add_child(buttons)
 
 
-func _spend_point(stat: String) -> void:
-	if not Stats.spend_point(_character, stat):
+func _change_pending(stat: String, delta: int) -> void:
+	var added := int(_pending.get(stat, 0)) + delta
+	if added < 0:
 		return
-	Store.save_character(_character)
-	_update_status_badge()
-	if stat == "constitution":
-		_player.set_health_values(Stats.max_life(_character), _player.health)
-	if stat == "strength":
-		var weapon := Stats.equipped_weapon(_character)
-		_player.set_weapon(weapon, Stats.weapon_damage(_character, weapon))
+	if delta > 0 and Stats.unspent_points(_character) - _pending_total() <= 0:
+		return
+	if added == 0:
+		_pending.erase(stat)
+	else:
+		_pending[stat] = added
 	_show_sheet()
+
+
+func _discard_pending() -> void:
+	_pending.clear()
+	if _active_panel == "character":
+		_show_sheet()
+
+
+## Makes the placed points permanent.
+func _confirm_pending() -> void:
+	var old_max_life := _player.max_health
+	for stat in _pending:
+		for i in int(_pending[stat]):
+			Stats.spend_point(_character, str(stat))
+	_pending.clear()
+	Store.save_character(_character)
+	var new_max_life := Stats.max_life(_character)
+	_player.set_health_values(new_max_life, _player.health + (new_max_life - old_max_life))
+	var weapon := Stats.equipped_weapon(_character)
+	_player.set_weapon(weapon, Stats.weapon_damage(_character, weapon))
+	_update_status_badge()
+	if _active_panel == "character":
+		_show_sheet()
+
+
+## Runs `proceed` straight away, or first asks what to do with unconfirmed points.
+func _after_pending_decision(proceed: Callable) -> void:
+	if _pending_total() == 0:
+		proceed.call()
+		return
+	_show_pending_prompt(proceed)
+
+
+func _show_pending_prompt(proceed: Callable) -> void:
+	if is_instance_valid(_prompt):
+		_prompt.queue_free()
+	_prompt = UiTheme.parchment_panel()
+	_prompt.mouse_filter = Control.MOUSE_FILTER_STOP
+	_prompt.custom_minimum_size = Vector2(280, 0)
+	_world_area.add_child(_prompt)
+	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_prompt.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_prompt.add_child(box)
+	var count := _pending_total()
+	var question := UiTheme.ink_label(
+		"You placed %d attribute point%s but did not confirm. Keep them?" % [count, "" if count == 1 else "s"], 16
+	)
+	box.add_child(question)
+	var apply := Button.new()
+	apply.text = "Confirm points"
+	apply.custom_minimum_size = Vector2(0, 40)
+	apply.pressed.connect(_resolve_prompt.bind("apply", proceed))
+	box.add_child(apply)
+	var discard := Button.new()
+	discard.text = "Discard them"
+	discard.custom_minimum_size = Vector2(0, 40)
+	discard.pressed.connect(_resolve_prompt.bind("discard", proceed))
+	box.add_child(discard)
+	var stay := Button.new()
+	stay.text = "Keep editing"
+	stay.custom_minimum_size = Vector2(0, 40)
+	stay.pressed.connect(_resolve_prompt.bind("stay", proceed))
+	box.add_child(stay)
+
+
+func _resolve_prompt(choice: String, proceed: Callable) -> void:
+	if is_instance_valid(_prompt):
+		_prompt.queue_free()
+		_prompt = null
+	if choice == "stay":
+		return
+	if choice == "apply":
+		_confirm_pending()
+	else:
+		_pending.clear()
+	proceed.call()
 
 
 # --- Islands and travel ----------------------------------------------------
@@ -903,6 +1058,8 @@ func _on_enemy_died(enemy: Node2D) -> void:
 		)
 		_update_level_label()
 		_update_status_badge()
+		if _active_panel == "character":
+			_show_sheet()
 		_play_level_up_effect()
 	else:
 		_toast("+%d XP" % reward)
@@ -925,7 +1082,7 @@ func _build_death_screen() -> void:
 	var title := Label.new()
 	title.text = "You died"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_font_size_override("font_size", UiTheme.fs(36))
 	title.add_theme_font_override("font", UiTheme.title_font())
 	box.add_child(title)
 	var button := Button.new()

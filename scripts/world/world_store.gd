@@ -31,6 +31,10 @@ static func load_world(id: String) -> Dictionary:
 	return JsonDir.read(DIR, id)
 
 
+static func delete_world(id: String) -> void:
+	JsonDir.remove(DIR, id)
+
+
 ## Turns the single world of earlier builds into a saved world called "My World".
 static func migrate_legacy() -> void:
 	if not FileAccess.file_exists(LEGACY_PATH):

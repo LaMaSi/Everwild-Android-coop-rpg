@@ -86,10 +86,12 @@ previews = []
 for biome, pal in BIOMES.items():
     # --- tree (20 x 22) ---
     px = {}
-    trunk = rect(9, 14, 10, 20)
+    # A trunk that widens into roots at the base.
+    trunk = rect(9, 14, 10, 17) | rect(8, 18, 11, 18) | rect(7, 19, 12, 19) | {(6, 20), (7, 20), (12, 20), (13, 20)}
     main, left, right = disc(10, 8, 6.5), disc(5, 11, 4), disc(15, 11, 4)
     paint(px, trunk, pal["trunk"])
-    paint(px, rect(10, 14, 10, 20), dark(pal["trunk"], 0.25))
+    paint(px, rect(10, 14, 10, 17) | rect(11, 18, 11, 18) | rect(11, 19, 12, 19) | {(12, 20), (13, 20)}, dark(pal["trunk"], 0.25))
+    paint(px, {(9, 19), (10, 19)}, dark(pal["trunk"], 0.35))
     paint(px, main, pal["canopy"][0])
     paint(px, left, pal["canopy"][1])
     paint(px, right, pal["canopy"][2])
@@ -121,6 +123,14 @@ for biome, pal in BIOMES.items():
     for wx in (4, 12):
         paint(px, rect(wx, 10, wx + 1, 11), c(0.72, 0.86, 0.95))
     save(f"house_{biome}", px, (18, 18), c(0.22, 0.14, 0.10))
+    # --- stump (12 x 9), left behind when a tree is chopped down ---
+    px = {}
+    paint(px, rect(2, 3, 9, 6), pal["trunk"])
+    paint(px, rect(8, 3, 9, 6), dark(pal["trunk"], 0.25))
+    paint(px, {(1, 6), (2, 7), (9, 7), (10, 6), (3, 7), (8, 7)}, dark(pal["trunk"], 0.2))
+    paint(px, ellipse(5.5, 3, 4.2, 2.2), c(0.74, 0.58, 0.36))
+    paint(px, ellipse(5.5, 3, 2.2, 1.0), c(0.60, 0.44, 0.26))
+    save(f"stump_{biome}", px, (12, 9), c(0.20, 0.12, 0.07))
     previews.append((f"tree_{biome}", f"rock_{biome}", f"house_{biome}"))
 
 # --- tent (16 x 13) ---
@@ -174,7 +184,7 @@ paint(px, {(7, 14), (8, 14)}, c(0.75, 0.59, 0.24))
 save("short_sword_held", px, (16, 16), (30, 24, 34), folder="weapons")
 
 # contact sheet for a quick look
-names = ["tree_grass", "tree_snow", "rock_grass", "rock_snow", "house_grass", "house_snow", "tent", "campfire", "dungeon", "dock"]
+names = ["tree_grass", "tree_snow", "stump_grass", "rock_grass", "rock_snow", "house_grass", "house_snow", "tent", "campfire", "dungeon", "dock"]
 sheet = Image.new("RGBA", (len(names) * 56 + 8 + 40, 70), (80, 120, 80, 255))
 x = 8
 for n in names:

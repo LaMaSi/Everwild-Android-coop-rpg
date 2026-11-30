@@ -26,8 +26,11 @@ const HERO_RATIO := 0.42
 var in_game := false
 ## The world being played when opened from inside a game.
 var current_world: Dictionary = {}
+## The character being played when opened from inside a game (cannot be deleted).
+var current_character_id := ""
 
 var _page := ""
+var _delete_return: Callable
 var _mode := ""
 var _world: Dictionary = {}
 var _content: VBoxContainer
@@ -108,7 +111,7 @@ func _text(text: String) -> Label:
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_color_override("font_color", UiTheme.CREAM_DIM)
-	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_font_size_override("font_size", UiTheme.fs(14))
 	_content.add_child(label)
 	return label
 
@@ -122,6 +125,26 @@ func _button(text: String, handler: Callable, primary: bool = false) -> Button:
 	if handler.is_valid():
 		button.pressed.connect(handler)
 	_content.add_child(button)
+	return button
+
+
+## A list entry: a wide button to choose it and a small one to delete it.
+## Returns the wide button (so an icon can be added).
+func _list_row(text: String, choose: Callable, delete: Callable) -> Button:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_content.add_child(row)
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(0, 56)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.pressed.connect(choose)
+	row.add_child(button)
+	var trash := Button.new()
+	trash.text = "Delete"
+	trash.custom_minimum_size = Vector2(76, 56)
+	trash.pressed.connect(delete)
+	row.add_child(trash)
 	return button
 
 
@@ -183,7 +206,7 @@ func _show_worlds() -> void:
 	else:
 		_text("Choose a world to host.")
 	for world in worlds:
-		_button(str(world.get("name", "Unnamed world")), _choose_world.bind(world))
+		_list_row(str(world.get("name", "Unnamed world")), _choose_world.bind(world), _ask_delete.bind("world", world))
 	_button("New world", _show_new_world, true)
 	_button("Back", _show_main)
 
@@ -232,9 +255,10 @@ func _show_characters() -> void:
 	for character in characters:
 		var feats: Array = character.get("feats", [])
 		var flaws: Array = character.get("flaws", [])
-		var button := _button(
+		var button := _list_row(
 			"%s    (%d feats, %d flaws)" % [str(character.get("name", "?")), feats.size(), flaws.size()],
-			_choose_character.bind(character)
+			_choose_character.bind(character),
+			_ask_delete.bind("character", character)
 		)
 		button.icon = CharacterSprites.for_character(character)
 		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -266,6 +290,34 @@ func _show_join_pending(character: Dictionary) -> void:
 	)
 	_text(info % str(character.get("name", "?")))
 	_button("Back", _show_characters)
+
+
+## Asks before deleting a world or a character (kind is "world" or "character").
+func _ask_delete(kind: String, record: Dictionary) -> void:
+	_delete_return = _show_worlds if kind == "world" else _show_characters
+	_clear()
+	_page = "confirm_delete"
+	var record_name := str(record.get("name", "?"))
+	var in_use := (
+		(kind == "world" and in_game and str(record.get("id", "")) == str(current_world.get("id", "")))
+		or (kind == "character" and in_game and str(record.get("id", "")) == current_character_id)
+	)
+	_title("Delete %s?" % kind)
+	if in_use:
+		_text("\"%s\" is being played right now, so it cannot be deleted. Leave it first." % record_name)
+		_button("Back", _delete_return)
+		return
+	_text("Delete the %s \"%s\"? This cannot be undone." % [kind, record_name])
+	_button("Yes, delete it", _do_delete.bind(kind, record))
+	_button("Cancel", _delete_return)
+
+
+func _do_delete(kind: String, record: Dictionary) -> void:
+	if kind == "world":
+		WorldStore.delete_world(str(record.get("id", "")))
+	else:
+		CharacterStore.delete_character(str(record.get("id", "")))
+	_delete_return.call()
 
 
 func _start_creation() -> void:
@@ -317,3 +369,5 @@ func handle_back() -> void:
 				_show_main()
 		"join_pending":
 			_show_characters()
+		"confirm_delete":
+			_delete_return.call()

@@ -161,6 +161,13 @@ func _apply_hits(angle: float, arc: float) -> void:
 		var point_blank := body_center.distance_to(enemy.global_position + Vector2(0, -8)) < CLOSE_HIT_DISTANCE
 		if point_blank or absf(angle_difference(angle, to_enemy.angle())) <= arc * 0.5 + 0.2:
 			enemy.take_damage(attack_damage, to_enemy.normalized(), float(weapon.get("knockback", 140.0)))
+	# Trees (and later other things) can be hacked at too.
+	for prop in get_tree().get_nodes_in_group("destructibles"):
+		var to_prop: Vector2 = prop.global_position + Vector2(0, -8) - origin
+		if to_prop.length() > reach + 12.0:
+			continue
+		if absf(angle_difference(angle, to_prop.angle())) <= arc * 0.5 + 0.25:
+			prop.take_damage(attack_damage, to_prop.normalized())
 
 
 func _physics_process(delta: float) -> void:

@@ -1,0 +1,52 @@
+# Roadmap: from here to the described game
+
+Where the game stands against the original brief, and what to build next.
+
+## Status against the brief
+
+| Part of the brief | State |
+|---|---|
+| Android build, cloud APK, updates over the old app | Done |
+| Pixel art style, consistent pixel size | Done (placeholder art) |
+| Character creation (name, 11 icons, colours, 6 attributes, feats and flaws, review) | Done |
+| Levels, experience, attribute points, status screen | Done (feats at levels and skills still to come) |
+| Real-time melee combat, first enemy (slime), weapon swing, death screen | Done (basic) |
+| Dodge, spells, ranged | Buttons exist, no function yet |
+| World as islands, two biomes, exits with loading screens, locations | Done (locations are placeholders you cannot enter) |
+| Islands saved as seed plus changes | Seed only. Killed enemies and chopped trees come back |
+| Hosting and joining worlds, several characters and worlds | Menus done, no network connection yet |
+| Two-player co-op over Wi-Fi | Not started (the design is ready for it) |
+| Inventory, equipment, loot, gold | Not started |
+| NPCs, dialogue, shops, taverns, quests | Not started |
+| Settlements with visible interiors | Planned |
+| Dungeon with a boss | Not started |
+| Factions, guilds, reputation, story, transformations | Not started |
+| Co-op mechanics (combos, puzzles, revive, boss mechanics) | Not started |
+
+## Next features, in order
+
+1. **Quick wins that finish the solo combat loop.**
+   - Dodge roll (the button is there) and one simple spell using mana.
+   - **Save island changes** (killed enemies, chopped trees, looted chests) so the world is
+     actually persistent. This is small and everything later builds on it.
+2. **The multiplayer connection.** Host announces itself on the Wi-Fi, the guest picks it from a
+   list (typed code as the fallback), both characters walk the same island and fight together,
+   and the exit prompt works. Doing this before loot means inventories and drops are designed
+   with two players and a host in mind from the start.
+3. **Loot, gold and inventory.** Drops from enemies and trees, an items screen, equipping a
+   second weapon. Completes the fight, gain, get stronger loop.
+4. **The first settlement.** Real buildings with visible interiors, villagers, a shop, a
+   tavern where you can sit, a bed, and a first quest.
+5. **The first dungeon.** Generated rooms, a mini-boss and a guaranteed rare drop. With the
+   settlement, this is the brief's "first complete playable adventure".
+6. **Co-op mechanics.** Revive and ghost, combo attacks, two-person doors and plates, a boss
+   that needs both players.
+7. **Depth and variety.** Ground dressing you can harvest, points of interest, wildlife, feats at
+   levels, skills by use, more biomes and enemies, then factions, reputation and the story.
+
+## Why this order
+
+The solo loop (1) is small and unblocks everything. Co-op (2) is the game's reason to exist, so
+it should shape the later systems and be tested early. Loot, the settlement and the dungeon
+(3 to 5) then turn the walking-and-fighting prototype into an adventure with a goal. Co-op
+mechanics (6) need the combat, items and dungeon to exist before they can be designed well.

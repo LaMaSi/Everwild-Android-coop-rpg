@@ -1,5 +1,6 @@
 {
-  "_note": "Colour swatches for the character creation screen: 3 shades (light, medium, dark) of 6 base colours, plus white, black and greys. Eight per row.",
+  "_note": "Colour swatches for the character creation screen, in rows of 8: row 1 light shades, row 2 medium, row 3 dark. Each column is one hue (red, orange, yellow, green, blue, purple), then two columns of neutrals.",
+  "columns": 8,
   "colors": [
     {
       "id": "red_light",
@@ -32,14 +33,14 @@
       "hex": "#da8cff"
     },
     {
-      "id": "light_grey",
-      "name": "Light grey",
-      "hex": "#bfbfc4"
-    },
-    {
       "id": "white",
       "name": "White",
       "hex": "#f7f7f7"
+    },
+    {
+      "id": "light_grey",
+      "name": "Light grey",
+      "hex": "#bfbfc4"
     },
     {
       "id": "red_medium",
@@ -77,9 +78,9 @@
       "hex": "#808086"
     },
     {
-      "id": "black",
-      "name": "Black",
-      "hex": "#16161a"
+      "id": "dark_grey",
+      "name": "Dark grey",
+      "hex": "#404046"
     },
     {
       "id": "red_dark",
@@ -112,9 +113,9 @@
       "hex": "#551773"
     },
     {
-      "id": "dark_grey",
-      "name": "Dark grey",
-      "hex": "#404046"
+      "id": "black",
+      "name": "Black",
+      "hex": "#16161a"
     },
     {
       "id": "deep_black",

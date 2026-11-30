@@ -177,7 +177,7 @@ func _label(text: String, font_size: int, color: Color = Color(0, 0, 0, 0), wrap
 	label.text = text
 	if wrap:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", UiTheme.fs(font_size))
 	if color.a > 0.0:
 		label.add_theme_color_override("font_color", color)
 	return label
@@ -254,7 +254,10 @@ func _build_icon_row() -> Control:
 func _build_swatches(which: String) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
-	var flow := HFlowContainer.new()
+	# Rows are shades (light, medium, dark); each column is one hue, so the shades
+	# of a colour sit under each other.
+	var flow := GridContainer.new()
+	flow.columns = 8
 	flow.add_theme_constant_override("h_separation", 4)
 	flow.add_theme_constant_override("v_separation", 4)
 	box.add_child(flow)
@@ -264,7 +267,7 @@ func _build_swatches(which: String) -> Control:
 		var swatch := Button.new()
 		swatch.toggle_mode = true
 		swatch.button_group = group
-		swatch.custom_minimum_size = Vector2(36, 36)
+		swatch.custom_minimum_size = Vector2(34, 34)
 		swatch.tooltip_text = str(entry.get("name", ""))
 		var color := Color(str(entry.get("hex", "#ffffff")))
 		for style_name in ["normal", "hover"]:

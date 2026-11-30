@@ -31,7 +31,7 @@ static func flat(bg: Color, border: Color, border_width: int = 2, radius: int = 
 
 const FONT_HERO := "res://assets/fonts/ferrum.otf"
 const FONT_HEADLINE := "res://assets/fonts/dpcomic.ttf"
-const FONT_BODY := "res://assets/fonts/return_of_ganon.ttf"
+const FONT_BODY := "res://assets/fonts/return_of_ganon_ui.ttf"
 
 static var _hero_font: Font
 static var _headline_font: Font
@@ -62,8 +62,9 @@ static func title_font() -> Font:
 	return _headline_font
 
 
-## Return of Ganon: the main text. It has no "+ / % & _ •", so those come from
-## DPComic, which is in the same pixel style.
+## Return of Ganon UI: the main text (a bold copy of Return of Ganon, made by
+## tools/make_ui_font.py). It has no "+ / % & _ •", so those come from DPComic,
+## which is in the same pixel style.
 static func body_font() -> Font:
 	if _body_font == null:
 		var variation := FontVariation.new()
@@ -73,10 +74,40 @@ static func body_font() -> Font:
 	return _body_font
 
 
+## How many screen pixels one base unit of the interface covers (set at start).
+static var ui_scale := 3.0
+
+
+## Snaps a text size to one where every pixel of the pixel font covers a whole
+## number of screen pixels (otherwise thin strokes come out uneven or vanish).
+## The font is 16 pixels tall per em; text is never smaller than 3 screen pixels
+## per font pixel, so it stays readable.
+static func fs(base_size: int) -> int:
+	var per_font_pixel := float(base_size) * ui_scale / 16.0
+	var whole := maxf(3.0, roundf(per_font_pixel))
+	return roundi(whole * 16.0 / ui_scale)
+
+
+## Tightens a button's side padding (for crowded rows such as the menu strip).
+static func compact(button: Button, side: int = 3) -> void:
+	var states := {
+		"normal": flat(Color(0.13, 0.10, 0.08), GOLD_DIM),
+		"hover": flat(Color(0.20, 0.15, 0.10), GOLD),
+		"pressed": flat(Color(0.28, 0.19, 0.09), ORANGE),
+		"hover_pressed": flat(Color(0.30, 0.21, 0.10), ORANGE),
+		"disabled": flat(Color(0.10, 0.09, 0.09), Color(0.30, 0.27, 0.22)),
+	}
+	for style_name in states:
+		var style: StyleBoxFlat = states[style_name]
+		style.content_margin_left = side
+		style.content_margin_right = side
+		button.add_theme_stylebox_override(style_name, style)
+
+
 static func build() -> Theme:
 	var theme := Theme.new()
 	theme.default_font = body_font()
-	theme.default_font_size = 16
+	theme.default_font_size = fs(16)
 
 	theme.set_stylebox("normal", "Button", flat(Color(0.13, 0.10, 0.08), GOLD_DIM))
 	theme.set_stylebox("hover", "Button", flat(Color(0.20, 0.15, 0.10), GOLD))
@@ -168,7 +199,7 @@ static func ink_label(text: String, font_size: int, wrap: bool = true) -> Label:
 	label.text = text
 	if wrap:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", fs(font_size))
 	label.add_theme_color_override("font_color", INK)
 	return label
 
@@ -190,4 +221,4 @@ static func make_primary(button: Button) -> void:
 	button.add_theme_stylebox_override("hover", flat(Color(0.22, 0.42, 0.22), GOLD, 3, 8))
 	button.add_theme_stylebox_override("pressed", flat(Color(0.13, 0.28, 0.13), ORANGE, 3, 8))
 	button.add_theme_font_override("font", title_font())
-	button.add_theme_font_size_override("font_size", 22)
+	button.add_theme_font_size_override("font_size", fs(22))
