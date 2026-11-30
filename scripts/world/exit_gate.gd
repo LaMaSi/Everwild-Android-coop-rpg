@@ -2,6 +2,8 @@ extends Area2D
 ## A place to leave an island. Walking onto it asks to travel to the paired
 ## exit on another island. Origin is at the gate's base.
 
+const UiTheme = preload("res://scripts/ui/ui_theme.gd")
+
 signal entered(info: Dictionary)
 
 var info: Dictionary = {}
@@ -19,6 +21,7 @@ func _ready() -> void:
 	var label := Label.new()
 	label.text = "> " + str(info.get("to_name", "?"))
 	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_font_override("font", UiTheme.body_font())
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	label.add_theme_constant_override("outline_size", 3)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

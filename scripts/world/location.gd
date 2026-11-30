@@ -2,6 +2,8 @@ extends StaticBody2D
 ## A point of interest on an island: "town", "bandit" (camp) or "dungeon"
 ## (entrance). Placeholder drawing only; origin is at the base of the location.
 
+const UiTheme = preload("res://scripts/ui/ui_theme.gd")
+
 var kind := "town"
 var display_name := ""
 
@@ -35,6 +37,7 @@ func _ready() -> void:
 	var label := Label.new()
 	label.text = display_name
 	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_font_override("font", UiTheme.body_font())
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	label.add_theme_constant_override("outline_size", 3)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -17,6 +17,9 @@ const CreationScript = preload("res://scripts/ui/character_creation.gd")
 const CharacterStore = preload("res://scripts/character/character_store.gd")
 const WorldStore = preload("res://scripts/world/world_store.gd")
 const CharacterSprites = preload("res://scripts/character/character_sprites.gd")
+const TitleArtScript = preload("res://scripts/ui/title_art.gd")
+## The title picture fills this fraction of the screen's height on the main page.
+const HERO_RATIO := 0.42
 
 ## True when opened from inside a game: the menu then starts with "Change
 ## character", "Return to menu" and "Back to game".
@@ -28,6 +31,8 @@ var _page := ""
 var _mode := ""
 var _world: Dictionary = {}
 var _content: VBoxContainer
+var _hero: Control
+var _scroll: ScrollContainer
 var _creation: Control = null
 var _name_edit: LineEdit
 var _message: Label
@@ -44,10 +49,18 @@ func _ready() -> void:
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+	# The title picture (top of the main page only).
+	_hero = TitleArtScript.new()
+	_hero.visible = false
+	add_child(_hero)
+	_hero.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hero.anchor_bottom = HERO_RATIO
+
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_scroll = scroll
 
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -68,7 +81,13 @@ func _ready() -> void:
 # --- Helpers ---------------------------------------------------------------
 
 
+func _set_hero(visible_now: bool) -> void:
+	_hero.visible = visible_now
+	_scroll.anchor_top = HERO_RATIO if visible_now else 0.0
+
+
 func _clear() -> void:
+	_set_hero(false)
 	for child in _content.get_children():
 		_content.remove_child(child)
 		child.queue_free()
@@ -136,7 +155,7 @@ func _show_main() -> void:
 	_clear()
 	_page = "main"
 	_mode = ""
-	_title("Main menu")
+	_set_hero(true)
 	_button("Host world", _start_flow.bind("host"))
 	_button("Join world", _start_flow.bind("join"))
 	var later := _button("Reputation", Callable())

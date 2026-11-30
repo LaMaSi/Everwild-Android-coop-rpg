@@ -49,6 +49,10 @@ Working notes, updated as decisions are made. "Decided" means the designers appr
 
 ## Decided by the designer (open to veto)
 
+- Fonts: Ferrum for the "Everwild" title on the main menu (over an abstract island scene
+  drawn in code), DPComic for headlines, Return of Ganon for main text (with DPComic filling
+  the few characters it lacks). Credits and licences are in `CREDITS.md`.
+
 - Menu panels (Items, Map, Quests, Status, Skills) do not pause the game, because co-op
   cannot pause. They cover only the lower part of the world, have a see-through background,
   and the camera shifts so the player stays visible above them. Movement and attack stay

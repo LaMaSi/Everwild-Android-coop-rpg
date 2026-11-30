@@ -29,20 +29,53 @@ static func flat(bg: Color, border: Color, border_width: int = 2, radius: int = 
 	return style
 
 
-static func title_font() -> Font:
-	# A serif italic from the phone's own fonts. If the phone has none,
-	# Godot falls back to its default font.
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Noto Serif", "Droid Serif", "Serif"])
-	font.font_italic = true
+const FONT_HERO := "res://assets/fonts/ferrum.otf"
+const FONT_HEADLINE := "res://assets/fonts/dpcomic.ttf"
+const FONT_BODY := "res://assets/fonts/return_of_ganon.ttf"
+
+static var _hero_font: Font
+static var _headline_font: Font
+static var _body_font: Font
+
+
+## Loads a font file; None-antialiased for the pixel fonts so their edges stay crisp.
+static func _load_font(path: String, crisp: bool) -> Font:
+	if not ResourceLoader.exists(path):
+		return ThemeDB.fallback_font
+	var font: FontFile = load(path)
+	if crisp:
+		font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
 	return font
+
+
+## Ferrum: the "Everwild" title on the main menu.
+static func hero_font() -> Font:
+	if _hero_font == null:
+		_hero_font = _load_font(FONT_HERO, false)
+	return _hero_font
+
+
+## DPComic: headlines (menu titles, panel titles, big buttons).
+static func title_font() -> Font:
+	if _headline_font == null:
+		_headline_font = _load_font(FONT_HEADLINE, true)
+	return _headline_font
+
+
+## Return of Ganon: the main text. It has no "+ / % & _ •", so those come from
+## DPComic, which is in the same pixel style.
+static func body_font() -> Font:
+	if _body_font == null:
+		var variation := FontVariation.new()
+		variation.base_font = _load_font(FONT_BODY, true)
+		variation.fallbacks = [title_font()]
+		_body_font = variation
+	return _body_font
 
 
 static func build() -> Theme:
 	var theme := Theme.new()
-	var body := SystemFont.new()
-	body.font_names = PackedStringArray(["Noto Serif", "Droid Serif", "Serif"])
-	theme.default_font = body
+	theme.default_font = body_font()
 	theme.default_font_size = 16
 
 	theme.set_stylebox("normal", "Button", flat(Color(0.13, 0.10, 0.08), GOLD_DIM))
