@@ -823,7 +823,7 @@ func _discard_pending() -> void:
 
 ## Makes the placed points permanent.
 func _confirm_pending() -> void:
-	var old_max_life := _player.max_health
+	var old_max_life: int = _player.max_health
 	for stat in _pending:
 		for i in int(_pending[stat]):
 			Stats.spend_point(_character, str(stat))
