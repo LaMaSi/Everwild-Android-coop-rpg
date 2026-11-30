@@ -1,5 +1,5 @@
 {
-  "_note": "Items you can carry. heal_life and heal_mana are restored when used. Plants give the item with the same id. price is what a merchant pays for one.",
+  "_note": "Items you can carry. heal_life and heal_mana are restored when used. Plants give the item with the same id. price is what a merchant pays for one. buy_price is what a shop asks (default: twice price). icon overrides the picture (default: the plant picture).",
   "items": {
     "herb": {
       "name": "Healing herb",
@@ -51,6 +51,30 @@
       "heal_life": 4,
       "heal_mana": 4,
       "price": 4
+    },
+    "bread": {
+      "name": "Bread",
+      "description": "Restores 6 life.",
+      "heal_life": 6,
+      "price": 2,
+      "buy_price": 4,
+      "icon": "res://assets/world/item_bread.png"
+    },
+    "healing_draught": {
+      "name": "Healing draught",
+      "description": "Restores 25 life.",
+      "heal_life": 25,
+      "price": 6,
+      "buy_price": 14,
+      "icon": "res://assets/world/item_draught.png"
+    },
+    "mana_tonic": {
+      "name": "Mana tonic",
+      "description": "Restores 15 mana.",
+      "heal_mana": 15,
+      "price": 5,
+      "buy_price": 12,
+      "icon": "res://assets/world/item_tonic.png"
     }
   }
 }

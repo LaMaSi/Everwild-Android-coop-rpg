@@ -6,6 +6,7 @@ extends Control
 const COLORS := {
 	"exit": Color(0.62, 0.42, 0.20),
 	"town": Color(0.85, 0.30, 0.25),
+	"village": Color(0.85, 0.30, 0.25),
 	"bandit": Color(0.70, 0.15, 0.55),
 	"dungeon": Color(0.25, 0.25, 0.35),
 	"merchant": Color(0.30, 0.55, 0.95),

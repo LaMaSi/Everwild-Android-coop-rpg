@@ -19,6 +19,7 @@ const BIOMES := {
 		"pine_share": 0.25,
 		"log_density": 0.002,
 		"plants": ["herb", "mushroom", "berries"],
+		"building": {"wall": Color(0.47, 0.32, 0.20), "floor": Color(0.62, 0.45, 0.28), "roof": Color(0.60, 0.25, 0.20), "roof_light": Color(0.74, 0.36, 0.28), "rug": Color(0.62, 0.22, 0.22)},
 	},
 	"snow":
 	{
@@ -35,6 +36,7 @@ const BIOMES := {
 		"pine_share": 0.6,
 		"log_density": 0.0015,
 		"plants": ["frostbloom", "snow_mushroom", "winterberry"],
+		"building": {"wall": Color(0.42, 0.32, 0.24), "floor": Color(0.58, 0.44, 0.30), "roof": Color(0.52, 0.30, 0.24), "roof_light": Color(0.70, 0.46, 0.36), "rug": Color(0.26, 0.38, 0.58)},
 	},
 	"desert":
 	{
@@ -53,6 +55,7 @@ const BIOMES := {
 		"tall_kind": "cactus_tall",
 		"log_density": 0.001,
 		"plants": ["aloe", "prickly_pear"],
+		"building": {"wall": Color(0.84, 0.68, 0.46), "floor": Color(0.72, 0.58, 0.40), "roof": Color(0.80, 0.62, 0.42), "roof_light": Color(0.92, 0.78, 0.58), "rug": Color(0.70, 0.30, 0.22)},
 	},
 }
 

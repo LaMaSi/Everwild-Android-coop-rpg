@@ -4,7 +4,25 @@
     "travelling_merchant": {
       "name": "Travelling merchant",
       "greeting": "Fine blades, honest prices. I will be gone by nightfall.",
-      "stock": ["long_sword"]
+      "stock": [
+        "long_sword"
+      ]
+    },
+    "general_store": {
+      "name": "Village store",
+      "greeting": "Fresh bread, honest tonics and no refunds on regrets!",
+      "items": [
+        "bread",
+        "healing_draught",
+        "mana_tonic"
+      ]
+    },
+    "inn": {
+      "name": "The Inn",
+      "greeting": "Sit, sit! The stew is hot and the benches are only slightly sticky.",
+      "meal_name": "Hearty stew",
+      "meal_price": 8,
+      "meal_text": "A bowl of stew and a short rest: restores all life and mana."
     }
   }
 }

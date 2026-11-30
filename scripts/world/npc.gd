@@ -9,6 +9,10 @@ const SPRITE_DIR := "res://assets/sprites/"
 var town := ""
 var display_name := ""
 var sprite_id := "adventurer"
+## "tasks" (gives tasks), "shop" (sells things) or "inn" (serves meals).
+var role := "tasks"
+## Which shop (key in data/shops.json) for role "shop".
+var data_id := ""
 
 
 func _ready() -> void:

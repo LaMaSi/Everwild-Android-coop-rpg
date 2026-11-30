@@ -12,20 +12,20 @@ const SIZE_TILES := {
 }
 
 const TEMPLATES := [
-	{"name": "Greenhaven", "biome": "grass", "size": "small", "pos": [0.0, 0.0], "locations": [["town", "Greenhaven"]]},
+	{"name": "Greenhaven", "biome": "grass", "size": "small", "pos": [0.0, 0.0], "locations": [["village", "Greenhaven", ["house", "shop"]]]},
 	{
 		"name": "Frostmere",
 		"biome": "snow",
 		"size": "medium",
 		"pos": [3.0, -1.0],
-		"locations": [["town", "Frostmere"], ["dungeon", "Ice Vault"]],
+		"locations": [["village", "Frostmere", ["house", "inn"]], ["dungeon", "Ice Vault"]],
 	},
 	{
 		"name": "Longmeadow",
 		"biome": "grass",
 		"size": "large",
 		"pos": [1.0, 3.0],
-		"locations": [["town", "Longmeadow"], ["bandit", "Bandit Camp"], ["dungeon", "Old Mine"]],
+		"locations": [["village", "Longmeadow", ["house", "inn", "shop"]], ["bandit", "Bandit Camp"], ["dungeon", "Old Mine"]],
 	},
 	{"name": "Whitecap", "biome": "snow", "size": "small", "pos": [4.0, 2.0], "locations": [["bandit", "Raider Hideout"]]},
 	{
@@ -33,7 +33,7 @@ const TEMPLATES := [
 		"biome": "desert",
 		"size": "medium",
 		"pos": [6.0, 0.5],
-		"locations": [["town", "Dunehaven"], ["dungeon", "Sunken Temple"]],
+		"locations": [["village", "Dunehaven", ["house", "shop"]], ["dungeon", "Sunken Temple"]],
 	},
 ]
 

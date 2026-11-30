@@ -99,3 +99,9 @@ mechanics (6) need the combat, items and dungeon to exist before they can be des
 - New island Dunehaven (medium, town with a task giver, a dungeon entrance). Reached from Frostmere and Whitecap.
 - Scorpion: lives only in the desert, faster than a slime, 8 life, hits for 3, 13 XP, +3 coins. Tasks can target scorpions.
 - Islands are still the fixed list in world_gen.gd (names, biomes, sizes, places, sea positions); only the shape of each island comes from the world seed.
+
+## v0.27: villages with enterable buildings (unverified)
+- Decision: villages are on the overworld with enterable buildings (roof hides the room until you step in); big cities will get their own screens like dungeons (not built yet).
+- Villages (Greenhaven, Frostmere, Longmeadow, Dunehaven) are a row of buildings: house (the task giver lives there), shop (Village store: bread, draughts, tonics) and inn (a hearty meal restores everything for 8 coins).
+- Buildings are drawn from rectangles (no new art files): floor, walls, furniture, roof by biome. Roof fades when you are inside; the front wall gets lower.
+- People: role "tasks", "shop" or "inn" (data in data/npcs.json "keepers" and data/shops.json).

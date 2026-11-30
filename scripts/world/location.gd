@@ -8,12 +8,16 @@ const WORLD_DIR := "res://assets/world/"
 var kind := "town"
 var display_name := ""
 var biome_id := "grass"
+## Where the name hangs (villages are taller than the other places).
+var label_y := -64.0
 
 
 func kind_label() -> String:
 	match kind:
 		"town":
 			return "Town"
+		"village":
+			return "Village"
 		"bandit":
 			return "Bandit camp"
 		"dungeon":
@@ -38,6 +42,10 @@ func _add_picture(file_name: String, x: float, y: float) -> void:
 func _ready() -> void:
 	add_to_group("locations")
 	var size := Vector2(36, 24)
+	if kind == "village":
+		# The houses are enterable buildings (added by the island); only the name is here.
+		add_child(UiTheme.world_label(display_name, label_y))
+		return
 	match kind:
 		"town":
 			size = Vector2(116, 24)

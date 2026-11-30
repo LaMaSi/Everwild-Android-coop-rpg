@@ -22,6 +22,7 @@ const SlimeScript = preload("res://scripts/world/slime.gd")
 const PlantScript = preload("res://scripts/world/plant.gd")
 const MerchantScript = preload("res://scripts/world/merchant_camp.gd")
 const NpcScript = preload("res://scripts/world/npc.gd")
+const BuildingScript = preload("res://scripts/world/building.gd")
 const GameData = preload("res://scripts/character/game_data.gd")
 ## How long (in real seconds) things stay gone before they come back. 0 = never.
 const SLIME_RESPAWN := 1200.0
@@ -80,6 +81,9 @@ var _decor_layer: TileMapLayer
 var _variety_rng := RandomNumberGenerator.new()
 var _prop_tiles := {}
 var _seen := PackedByteArray()
+var _floor_layer: Node2D
+var _roof_layer: Node2D
+var _village_rects: Array = []
 
 
 func _init() -> void:
@@ -90,10 +94,17 @@ func _init() -> void:
 	_decor_layer = TileMapLayer.new()
 	_decor_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_decor_layer)
+	# The floors of buildings lie on the ground, below every character.
+	_floor_layer = Node2D.new()
+	add_child(_floor_layer)
 	# Characters and props live here so they are drawn in y-order.
 	_entities = Node2D.new()
 	_entities.y_sort_enabled = true
 	add_child(_entities)
+	# Roofs are above everything and fade out when someone is inside.
+	_roof_layer = Node2D.new()
+	_roof_layer.z_index = 30
+	add_child(_roof_layer)
 
 
 # --- Public ---------------------------------------------------------------
@@ -449,25 +460,115 @@ func _on_gate_entered(info: Dictionary) -> void:
 func _place_locations() -> void:
 	var wanted: Array = spec["locations"]
 	for entry in wanted:
-		for attempt in 600:
-			var x := _rng.randi_range(5, cols - 6)
-			var y := _rng.randi_range(5, rows - 6)
-			var tile := Vector2i(x, y)
-			if _kind(x, y) != GROUND or not _interior(x, y, 4):
-				continue
-			if _near_reserved(tile, 12.0):
-				continue
-			var location = LocationScript.new()
-			location.kind = str(entry[0])
-			location.display_name = str(entry[1])
-			location.biome_id = str(spec["biome"])
-			location.position = tile_center(tile)
-			_entities.add_child(location)
-			_reserved.append(tile)
-			_location_tiles.append(tile)
-			if location.kind == "town":
-				_place_town_npc(location)
-			break
+		var is_village := str(entry[0]) == "village"
+		var kinds: Array = entry[2] if entry.size() > 2 else []
+		var placed := false
+		# A village that does not fit anywhere is tried again with only its first building.
+		for pass_number in 2:
+			if pass_number == 1:
+				if not is_village or kinds.size() < 2 or placed:
+					break
+				kinds = [kinds[0]]
+			for attempt in 600:
+				var x := _rng.randi_range(5, cols - 6)
+				var y := _rng.randi_range(5, rows - 6)
+				var tile := Vector2i(x, y)
+				if is_village:
+					if _kind(x, y) != GROUND or _near_reserved(tile, 12.0):
+						continue
+					if not _footprint_is_ground(_village_rect(tile_center(tile), kinds)):
+						continue
+				elif _kind(x, y) != GROUND or not _interior(x, y, 4) or _near_reserved(tile, 12.0):
+					continue
+				var location = LocationScript.new()
+				location.kind = str(entry[0])
+				location.display_name = str(entry[1])
+				location.biome_id = str(spec["biome"])
+				location.position = tile_center(tile)
+				_reserved.append(tile)
+				_location_tiles.append(tile)
+				if is_village:
+					location.label_y = -BuildingScript.footprint_height("inn") - 10.0
+					_entities.add_child(location)
+					_place_village(location, kinds)
+				else:
+					_entities.add_child(location)
+				placed = true
+				break
+			if placed:
+				break
+
+
+## The area a village takes up (world units): its buildings in a row, a margin around.
+func _village_rect(center: Vector2, kinds: Array) -> Rect2:
+	var width := 0.0
+	var height := 0.0
+	for building_kind in kinds:
+		width += BuildingScript.footprint_width(str(building_kind)) + 28.0
+		height = maxf(height, BuildingScript.footprint_height(str(building_kind)))
+	width -= 28.0
+	return Rect2(center.x - width * 0.5 - 24.0, center.y - height - 24.0, width + 48.0, height + 56.0)
+
+
+func _footprint_is_ground(rect: Rect2) -> bool:
+	var x0 := int(rect.position.x / TILE)
+	var x1 := int(rect.end.x / TILE)
+	var y0 := int(rect.position.y / TILE)
+	var y1 := int(rect.end.y / TILE)
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			if _kind(x, y) != GROUND:
+				return false
+	return true
+
+
+func _in_village(tile: Vector2i) -> bool:
+	var center := tile_center(tile)
+	for rect in _village_rects:
+		if (rect as Rect2).has_point(center):
+			return true
+	return false
+
+
+## Builds the buildings of a village in a row, and the people inside them.
+func _place_village(location: Node2D, kinds: Array) -> void:
+	var rect := _village_rect(location.position, kinds)
+	_village_rects.append(rect)
+	var cursor := rect.position.x + 24.0
+	var base_y := location.position.y
+	var colors: Dictionary = _biome.get("building", {})
+	var house_done := false
+	for building_kind in kinds:
+		var width := BuildingScript.footprint_width(str(building_kind))
+		var building = BuildingScript.new()
+		building.kind = str(building_kind)
+		building.biome_id = str(spec["biome"])
+		building.colors = colors
+		building.position = _snap(Vector2(cursor + width * 0.5, base_y))
+		add_child(building)
+		building.build(_floor_layer, _entities, _roof_layer)
+		_reserved.append(Vector2i(int(building.position.x / TILE), int(building.position.y / TILE)))
+		cursor += width + 28.0
+		if str(building_kind) == "house" and house_done:
+			continue
+		var person = NpcScript.new()
+		var keepers: Dictionary = GameData.npcs().get("keepers", {})
+		if str(building_kind) == "house":
+			house_done = true
+			var info: Dictionary = GameData.npcs().get(location.display_name, {})
+			person.town = location.display_name
+			person.display_name = str(info.get("name", "Villager"))
+			person.sprite_id = str(info.get("sprite", "adventurer"))
+			person.role = "tasks"
+		else:
+			var keeper: Dictionary = keepers.get(str(building_kind), {})
+			person.town = location.display_name
+			person.display_name = str(keeper.get("name", "Keeper"))
+			person.sprite_id = str(keeper.get("sprite", "adventurer"))
+			person.role = str(building_kind)
+			person.data_id = "general_store" if str(building_kind) == "shop" else "inn"
+		person.position = _snap(building.resident_spot())
+		_entities.add_child(person)
 
 
 ## The person who gives tasks stands in front of the town.
@@ -513,7 +614,7 @@ func _scatter_props() -> void:
 			var roll := _rng.randf()
 			if roll >= tree_density + rock_density:
 				continue
-			if not _interior(x, y, 1) or _near_reserved(Vector2i(x, y), 5.0):
+			if not _interior(x, y, 1) or _near_reserved(Vector2i(x, y), 5.0) or _in_village(Vector2i(x, y)):
 				continue
 			var jitter := Vector2(_rng.randf_range(-8.0, 8.0), _rng.randf_range(-6.0, 6.0))
 			var prop_kind := "rock"
@@ -567,7 +668,7 @@ func _scatter_logs() -> void:
 			if _kind(x, y) != GROUND or _variety_rng.randf() >= density:
 				continue
 			var uid := y * cols + x
-			if _prop_tiles.has(uid) or not _interior(x, y, 1) or _near_reserved(Vector2i(x, y), 5.0):
+			if _prop_tiles.has(uid) or not _interior(x, y, 1) or _near_reserved(Vector2i(x, y), 5.0) or _in_village(Vector2i(x, y)):
 				continue
 			_prop_tiles[uid] = true
 			var log_prop = PropScript.new()
@@ -615,7 +716,7 @@ func _place_plants() -> void:
 			var kind_index := plant_rng.randi() % kinds.size()
 			var jitter := Vector2(plant_rng.randf_range(-6.0, 6.0), plant_rng.randf_range(-4.0, 4.0))
 			var uid := y * cols + x
-			if _prop_tiles.has(uid) or not _interior(x, y, 1) or _near_reserved(Vector2i(x, y), 4.0):
+			if _prop_tiles.has(uid) or not _interior(x, y, 1) or _near_reserved(Vector2i(x, y), 4.0) or _in_village(Vector2i(x, y)):
 				continue
 			if _gone(picked, uid, PLANT_RESPAWN):
 				continue

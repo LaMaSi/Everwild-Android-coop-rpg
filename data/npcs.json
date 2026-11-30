@@ -42,6 +42,16 @@
         "scorpion_trouble",
         "aloe_for_burns"
       ]
+    },
+    "keepers": {
+      "shop": {
+        "name": "Pip the Shopkeeper",
+        "sprite": "bard_m"
+      },
+      "inn": {
+        "name": "Hilda the Innkeeper",
+        "sprite": "bard_f"
+      }
     }
   }
 }

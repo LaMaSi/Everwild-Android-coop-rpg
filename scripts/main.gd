@@ -109,6 +109,7 @@ var _state_dirty := false
 var _save_timer := 0.0
 var _reveal_timer := 0.0
 var _shop_open := false
+var _shop_id := "travelling_merchant"
 var _selected_slot := ""
 var _choosing := false
 var _choice_overlay: Control
@@ -836,14 +837,16 @@ func _interact() -> void:
 		return
 	var npc: Node2D = _island.nearest_in_group("npcs", _player.global_position, 70.0)
 	if npc != null:
-		_open_dialogue(npc)
+		_talk_to(npc)
 		return
 	var merchant: Node2D = _island.nearest_in_group("merchants", _player.global_position, 110.0)
 	if merchant != null:
 		_open_shop()
 		return
 	var place: Node2D = _island.nearest_location(_player.global_position, 90.0)
-	if place != null:
+	if place != null and place.kind == "village":
+		_toast("Welcome to %s! Step through a door to look inside." % place.display_name)
+	elif place != null:
 		_toast("%s: %s (not implemented yet)" % [place.kind_label(), place.display_name])
 	else:
 		_toast("Nothing to interact with here")
@@ -1603,7 +1606,7 @@ func _show_inventory() -> void:
 	var carried := Stats.items(_character)
 	for item_id in carried:
 		var key := "i:%s" % str(item_id)
-		var icon := "res://assets/world/plant_%s.png" % str(item_id)
+		var icon := _item_icon(str(item_id))
 		grid.add_child(_make_slot(icon, int(carried[item_id]), false, _selected_slot == key, _select_slot.bind(key)))
 		used += 1
 	# Empty slots, so it looks like a bag with room left.
@@ -1693,11 +1696,67 @@ func _show_map() -> void:
 	_panel_actions.add_child(UiTheme.ink_label(_map_text(), 13))
 
 
-func _open_shop() -> void:
-	_shop_open = true
+## Someone in a building or camp: what they do depends on their role.
+func _talk_to(npc: Node2D) -> void:
+	match str(npc.role):
+		"shop":
+			_open_shop(str(npc.data_id), npc)
+		"inn":
+			_open_inn(npc)
+		_:
+			_open_dialogue(npc)
+
+
+func _open_inn(npc: Node2D) -> void:
+	if _active_panel == "character" and _pending_total() > 0:
+		_after_pending_decision(_open_inn.bind(npc))
+		return
+	_dialogue_npc = npc
+	_shop_open = false
+	_active_panel = "inn"
+	if not _panel_open:
+		_panel_open = true
+		_slide_panel(true)
+	_show_inn()
+
+
+func _show_inn() -> void:
+	_active_panel = "inn"
+	var inn: Dictionary = GameData.shops().get("inn", {})
+	_panel_title.text = str(inn.get("name", "Inn"))
+	_panel_body.text = ""
+	_clear_panel_actions()
+	_panel_actions.add_child(UiTheme.ink_label("\"%s\"" % str(inn.get("greeting", "Welcome!")), 14))
+	_panel_actions.add_child(_coin_row(Stats.gold(_character)))
+	var price := int(inn.get("meal_price", 8))
+	_panel_actions.add_child(UiTheme.ink_label("%s\n%s" % [str(inn.get("meal_name", "A meal")), str(inn.get("meal_text", ""))], 14))
+	var order := Button.new()
+	order.text = "Order (%d coins)" % price
+	order.disabled = Stats.gold(_character) < price
+	order.custom_minimum_size = Vector2(0, 44)
+	order.pressed.connect(_order_meal.bind(price))
+	_panel_actions.add_child(order)
+
+
+func _order_meal(price: int) -> void:
+	if Stats.gold(_character) < price:
+		return
+	Stats.add_gold(_character, -price)
+	_update_gold()
+	_player.heal(_player.max_health)
+	_player.restore_mana(_player.max_mana)
+	Store.save_character(_character)
+	_toast("That hit the spot!")
+	_show_inn()
+
+
+func _open_shop(shop_id: String = "travelling_merchant", npc: Node2D = null) -> void:
+	_shop_id = shop_id
+	_shop_open = npc == null
+	_dialogue_npc = npc
 	if _active_panel != "shop":
 		if _active_panel == "character" and _pending_total() > 0:
-			_after_pending_decision(_open_shop)
+			_after_pending_decision(_open_shop.bind(shop_id, npc))
 			return
 		_active_panel = "shop"
 		if not _panel_open:
@@ -1708,7 +1767,7 @@ func _open_shop() -> void:
 
 func _show_shop() -> void:
 	_active_panel = "shop"
-	var shop: Dictionary = GameData.shops().get("travelling_merchant", {})
+	var shop: Dictionary = GameData.shops().get(_shop_id, {})
 	_panel_title.text = str(shop.get("name", "Merchant"))
 	_panel_body.text = ""
 	_clear_panel_actions()
@@ -1732,6 +1791,24 @@ func _show_shop() -> void:
 		button.disabled = owned or Stats.gold(_character) < price
 		button.custom_minimum_size = Vector2(92, 40)
 		button.pressed.connect(_buy_weapon.bind(str(weapon_id), price))
+		row.add_child(button)
+		_panel_actions.add_child(row)
+	var item_data := GameData.items()
+	for item_id in shop.get("items", []):
+		var info: Dictionary = item_data.get(str(item_id), {})
+		if info.is_empty():
+			continue
+		var buy_price := int(info.get("buy_price", int(info.get("price", 2)) * 2))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var label := UiTheme.ink_label("%s\n%s" % [str(info.get("name", item_id)), str(info.get("description", ""))], 14)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var button := Button.new()
+		button.text = "Buy %d" % buy_price
+		button.disabled = Stats.gold(_character) < buy_price
+		button.custom_minimum_size = Vector2(92, 40)
+		button.pressed.connect(_buy_item.bind(str(item_id), buy_price))
 		row.add_child(button)
 		_panel_actions.add_child(row)
 	_add_sell_section()
@@ -1802,6 +1879,22 @@ func _sell_weapon(weapon_id: String) -> void:
 	_show_shop()
 
 
+func _buy_item(item_id: String, price: int) -> void:
+	if Stats.gold(_character) < price:
+		return
+	Stats.add_gold(_character, -price)
+	Stats.add_item(_character, item_id)
+	Store.save_character(_character)
+	_update_gold()
+	_show_shop()
+
+
+## The picture of an item: its own icon, or the plant's picture.
+func _item_icon(item_id: String) -> String:
+	var info: Dictionary = GameData.items().get(item_id, {})
+	return str(info.get("icon", "res://assets/world/plant_%s.png" % item_id))
+
+
 func _buy_weapon(weapon_id: String, price: int) -> void:
 	if Stats.gold(_character) < price or Stats.owned_weapons(_character).has(weapon_id):
 		return
@@ -1856,7 +1949,8 @@ func _process(delta: float) -> void:
 			_save_timer = 0.0
 			if _state_dirty:
 				_save_world_now()
-		if _active_panel == "dialogue" and (_dialogue_npc == null or not is_instance_valid(_dialogue_npc) or _dialogue_npc.global_position.distance_to(_player.global_position) > 130.0):
+		var talking := _active_panel == "dialogue" or _active_panel == "inn" or (_active_panel == "shop" and not _shop_open)
+		if talking and (_dialogue_npc == null or not is_instance_valid(_dialogue_npc) or _dialogue_npc.global_position.distance_to(_player.global_position) > 130.0):
 			_dialogue_npc = null
 			_close_panel()
 		if _shop_open and _island.nearest_in_group("merchants", _player.global_position, 150.0) == null:
