@@ -26,6 +26,9 @@ const BadgeArrowScript = preload("res://scripts/ui/badge_arrow.gd")
 const GradientBarScript = preload("res://scripts/ui/gradient_bar.gd")
 const CharacterSprites = preload("res://scripts/character/character_sprites.gd")
 const UiTheme = preload("res://scripts/ui/ui_theme.gd")
+const IslandMapScript = preload("res://scripts/ui/island_map.gd")
+const COIN_TEXTURE := "res://assets/ui/coin.png"
+const SAVE_INTERVAL := 12.0
 
 const WORLD_ZOOM := 1.0
 const CONTROLS_HEIGHT := 190.0
@@ -97,6 +100,12 @@ var _debug_timer := 0.0
 var _traveling := false
 var _arrived_at_msec := 0
 var _move_dir := Vector2.ZERO
+var _mana_row: Control
+var _gold_label: Label
+var _state_dirty := false
+var _save_timer := 0.0
+var _reveal_timer := 0.0
+var _shop_open := false
 
 
 func _ready() -> void:
@@ -149,6 +158,12 @@ func _start_game(record: Dictionary, character: Dictionary) -> void:
 
 
 func _teardown_game() -> void:
+	if _game_root != null and _island != null:
+		_save_world_now()
+	_mana_row = null
+	_gold_label = null
+	_shop_open = false
+	_state_dirty = false
 	if _game_root != null:
 		_game_root.queue_free()
 	_game_root = null
@@ -181,6 +196,8 @@ func _open_menu(in_game: bool) -> void:
 	if _pending_total() > 0:
 		_after_pending_decision(_open_menu.bind(in_game))
 		return
+	if _game_root != null and _island != null:
+		_save_world_now()
 	if _game_root != null:
 		_game_root.visible = false
 		# The full-screen menu is for leaving or switching the game, so the world
@@ -237,6 +254,11 @@ func _build_world_area() -> Control:
 	var weapon := Stats.equipped_weapon(_character)
 	_player.set_weapon(weapon, Stats.weapon_damage(_character, weapon))
 	_player.set_health_values(Stats.max_life(_character))
+	_player.mana_regen = float(GameData.rules().get("mana_regen_per_second", 0.7))
+	_player.mana_changed.connect(_on_mana_changed)
+	_player.set_mana_values(Stats.max_mana(_character))
+	var spark: Dictionary = Stats.spell("spark")
+	_player.set_spell(spark, Stats.spell_damage(_character, spark))
 	_player.health_changed.connect(_on_health_changed)
 	_player.died.connect(_on_player_died)
 
@@ -265,8 +287,41 @@ func _build_world_area() -> Control:
 	_debug_label.position = Vector2(6, 4)
 	area.add_child(_debug_label)
 
+	_build_gold_hud(area)
 	_build_panel(area)
 	return area
+
+
+## The coin counter in the top right corner of the world view.
+func _build_gold_hud(area: Control) -> void:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 4)
+	area.add_child(row)
+	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
+	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var coin := TextureRect.new()
+	coin.texture = load(COIN_TEXTURE)
+	coin.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	coin.custom_minimum_size = Vector2(22, 22)
+	coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	coin.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(coin)
+	_gold_label = Label.new()
+	_gold_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gold_label.add_theme_font_size_override("font_size", UiTheme.fs(16))
+	_gold_label.add_theme_color_override("font_color", UiTheme.GOLD)
+	_gold_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_gold_label.add_theme_constant_override("outline_size", 4)
+	_gold_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_gold_label)
+	_update_gold()
+
+
+func _update_gold() -> void:
+	if _gold_label != null:
+		_gold_label.text = str(Stats.gold(_character))
 
 
 func _build_panel(parent: Control) -> void:
@@ -367,7 +422,8 @@ func _build_vitals_strip() -> Control:
 	var max_mana: int = Stats.max_mana(_character)
 	_life_row = _make_bar("LP", Color(0.50, 0.09, 0.14), Color(0.90, 0.28, 0.32), max_life, max_life)
 	row.add_child(_life_row)
-	row.add_child(_make_bar("MP", Color(0.14, 0.24, 0.55), Color(0.40, 0.62, 0.97), max_mana, max_mana))
+	_mana_row = _make_bar("MP", Color(0.14, 0.24, 0.55), Color(0.40, 0.62, 0.97), max_mana, max_mana)
+	row.add_child(_mana_row)
 	_update_level_label()
 	_update_life_bar()
 	return strip
@@ -611,14 +667,37 @@ func _on_action_pressed(kind: String) -> void:
 	match kind:
 		"attack":
 			_player.attack()
+		"dodge":
+			_player.dodge()
+		"spell":
+			_player.cast_spell()
 		"interact":
-			var place: Node2D = _island.nearest_location(_player.global_position, 90.0)
-			if place != null:
-				_toast("%s: %s (not implemented yet)" % [place.kind_label(), place.display_name])
-			else:
-				_toast("Nothing to interact with here")
+			_interact()
 		_:
 			_toast("%s (not implemented yet)" % ACTION_NAMES.get(kind, kind))
+
+
+func _interact() -> void:
+	var plant: Node2D = _island.nearest_in_group("plants", _player.global_position, 38.0)
+	if plant != null:
+		var item_id: String = plant.harvest()
+		if item_id != "":
+			Stats.add_item(_character, item_id)
+			Store.save_character(_character)
+			var info: Dictionary = GameData.items().get(item_id, {})
+			_toast("Picked %s" % str(info.get("name", item_id)))
+			if _active_panel == "inventory":
+				_show_inventory()
+		return
+	var merchant: Node2D = _island.nearest_in_group("merchants", _player.global_position, 110.0)
+	if merchant != null:
+		_open_shop()
+		return
+	var place: Node2D = _island.nearest_location(_player.global_position, 90.0)
+	if place != null:
+		_toast("%s: %s (not implemented yet)" % [place.kind_label(), place.display_name])
+	else:
+		_toast("Nothing to interact with here")
 
 
 func _toast(text: String) -> void:
@@ -644,8 +723,9 @@ func _toggle_panel(panel_id: String) -> void:
 	if panel_id == "character":
 		_show_sheet()
 	elif panel_id == "map":
-		_panel_title.text = "World map"
-		_panel_body.text = _map_text()
+		_show_map()
+	elif panel_id == "inventory":
+		_show_inventory()
 	else:
 		_panel_title.text = PANELS[panel_id][0]
 		_panel_body.text = PANELS[panel_id][1]
@@ -655,6 +735,7 @@ func _toggle_panel(panel_id: String) -> void:
 
 
 func _close_panel() -> void:
+	_shop_open = false
 	if _pending_total() > 0:
 		_after_pending_decision(_close_panel)
 		return
@@ -831,6 +912,9 @@ func _confirm_pending() -> void:
 	Store.save_character(_character)
 	var new_max_life := Stats.max_life(_character)
 	_player.set_health_values(new_max_life, _player.health + (new_max_life - old_max_life))
+	_player.set_mana_values(Stats.max_mana(_character), _player.mana)
+	var spark: Dictionary = Stats.spell("spark")
+	_player.set_spell(spark, Stats.spell_damage(_character, spark))
 	var weapon := Stats.equipped_weapon(_character)
 	_player.set_weapon(weapon, Stats.weapon_damage(_character, weapon))
 	_update_status_badge()
@@ -905,16 +989,24 @@ func _island_spec(island_id: int) -> Dictionary:
 ## at the given exit's arrival spot, or at the island centre if exit_id is -1.
 func _enter_island(island_id: int, exit_id: int) -> void:
 	if _island != null:
+		_shop_open = false
+		_island.save_seen()
 		_island.remove_entity(_player)
 		_viewport.remove_child(_island)
 		_island.queue_free()
+		_save_world_now()
 	_island_id = island_id
 	_island = IslandScript.new()
 	_island.spec = _island_spec(island_id)
+	_island.state = _island_state(island_id)
+	_island.world_now = Time.get_unix_time_from_system()
+	_island.character_id = str(_character.get("id", ""))
+	_island.arrival_exit = exit_id
 	_viewport.add_child(_island)
 	_island.generate()
 	_island.exit_entered.connect(_on_exit_entered)
 	_island.enemy_died.connect(_on_enemy_died)
+	_island.state_changed.connect(_on_island_state_changed)
 	_island.add_entity(_player)
 	_player.position = _island.spawn_for_exit(exit_id)
 	_player.velocity = Vector2.ZERO
@@ -926,6 +1018,43 @@ func _enter_island(island_id: int, exit_id: int) -> void:
 	_camera.make_current()
 	_camera.force_update_scroll()
 	_arrived_at_msec = Time.get_ticks_msec()
+	_reveal_now()
+	if _island.merchant_is_new:
+		_toast("A travelling merchant has set up camp nearby!")
+	_state_dirty = true
+
+
+## The saved changes of one island (killed slimes, felled trees, the map...). It
+## lives inside the world record, so it is saved with the world.
+func _island_state(island_id: int) -> Dictionary:
+	var world_state: Dictionary = _world_record.get("state", {})
+	var islands: Dictionary = world_state.get("islands", {})
+	var one: Dictionary = islands.get(str(island_id), {})
+	islands[str(island_id)] = one
+	world_state["islands"] = islands
+	_world_record["state"] = world_state
+	return one
+
+
+func _on_island_state_changed() -> void:
+	_state_dirty = true
+
+
+func _save_world_now() -> void:
+	if _island != null and is_instance_valid(_island):
+		_island.save_seen()
+	if not _world_record.is_empty():
+		WorldStore.save_world(_world_record)
+	_state_dirty = false
+	_save_timer = 0.0
+
+
+func _reveal_now() -> void:
+	if _island == null or _player == null or _viewport == null:
+		return
+	var half := Vector2(_viewport.size) * 0.5 / WORLD_ZOOM + Vector2(32, 32)
+	if _island.reveal_around(_player.global_position, half):
+		_state_dirty = true
 
 
 func _on_exit_entered(info: Dictionary) -> void:
@@ -974,6 +1103,167 @@ func _build_loading_screen() -> void:
 	_loading_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
 
 
+# --- Inventory, map and shop panels ---------------------------------------------
+
+
+func _coin_row(amount: int) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var coin := TextureRect.new()
+	coin.texture = load(COIN_TEXTURE)
+	coin.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	coin.custom_minimum_size = Vector2(24, 24)
+	coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	coin.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(coin)
+	var label := UiTheme.ink_label("%d coins" % amount, 18, false)
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(label)
+	return row
+
+
+func _weapon_line(weapon: Dictionary) -> String:
+	var damage := Stats.weapon_damage(_character, weapon)
+	return "Damage %d, reach %d, swing %.2f s" % [damage, int(weapon.get("reach", 40)), float(weapon.get("cooldown", 0.5))]
+
+
+func _show_inventory() -> void:
+	_active_panel = "inventory"
+	_panel_title.text = "Inventory"
+	_panel_body.text = ""
+	_clear_panel_actions()
+	_panel_actions.add_child(_coin_row(Stats.gold(_character)))
+	_panel_actions.add_child(UiTheme.ink_label("Weapons", 16))
+	var weapons := GameData.weapons()
+	var equipped := Stats.equipped_weapon_id(_character)
+	for weapon_id in Stats.owned_weapons(_character):
+		var weapon: Dictionary = weapons.get(str(weapon_id), {})
+		if weapon.is_empty():
+			continue
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var text := "%s%s\n%s" % [str(weapon.get("name", weapon_id)), "  (equipped)" if str(weapon_id) == equipped else "", _weapon_line(weapon)]
+		var label := UiTheme.ink_label(text, 14)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		if str(weapon_id) != equipped:
+			var button := Button.new()
+			button.text = "Equip"
+			button.custom_minimum_size = Vector2(76, 40)
+			button.pressed.connect(_equip_weapon.bind(str(weapon_id)))
+			row.add_child(button)
+		_panel_actions.add_child(row)
+	_panel_actions.add_child(UiTheme.ink_label("Items", 16))
+	var carried := Stats.items(_character)
+	if carried.is_empty():
+		_panel_actions.add_child(UiTheme.ink_label("Nothing yet. Pick plants with the Interact button.", 14))
+	var item_data := GameData.items()
+	for item_id in carried:
+		var info: Dictionary = item_data.get(str(item_id), {})
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var text := "%s x%d\n%s" % [str(info.get("name", item_id)), int(carried[item_id]), str(info.get("description", ""))]
+		var label := UiTheme.ink_label(text, 14)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var use := Button.new()
+		use.text = "Use"
+		use.custom_minimum_size = Vector2(76, 40)
+		use.pressed.connect(_use_item.bind(str(item_id)))
+		row.add_child(use)
+		_panel_actions.add_child(row)
+
+
+func _equip_weapon(weapon_id: String) -> void:
+	if Stats.equip_weapon(_character, weapon_id):
+		var weapon := Stats.equipped_weapon(_character)
+		_player.set_weapon(weapon, Stats.weapon_damage(_character, weapon))
+		Store.save_character(_character)
+		_toast("Equipped %s" % str(weapon.get("name", weapon_id)))
+	if _active_panel == "inventory":
+		_show_inventory()
+
+
+func _use_item(item_id: String) -> void:
+	if Stats.item_count(_character, item_id) <= 0:
+		return
+	var info: Dictionary = GameData.items().get(item_id, {})
+	_player.heal(int(info.get("heal_life", 0)))
+	_player.restore_mana(int(info.get("heal_mana", 0)))
+	Stats.add_item(_character, item_id, -1)
+	Store.save_character(_character)
+	if _active_panel == "inventory":
+		_show_inventory()
+
+
+func _show_map() -> void:
+	_active_panel = "map"
+	_panel_title.text = "Map: %s" % str(_island.spec.get("name", "Island"))
+	_panel_body.text = ""
+	_clear_panel_actions()
+	var tile := Vector2i(int(_player.global_position.x / 32.0), int(_player.global_position.y / 32.0))
+	var map := IslandMapScript.new()
+	map.show_island(_island, tile)
+	map.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_panel_actions.add_child(map)
+	_panel_actions.add_child(UiTheme.ink_label("Only places you have seen are shown. The blinking dot is you.", 13))
+	_panel_actions.add_child(UiTheme.ink_label(_map_text(), 13))
+
+
+func _open_shop() -> void:
+	_shop_open = true
+	if _active_panel != "shop":
+		if _active_panel == "character" and _pending_total() > 0:
+			_after_pending_decision(_open_shop)
+			return
+		_active_panel = "shop"
+		if not _panel_open:
+			_panel_open = true
+			_slide_panel(true)
+	_show_shop()
+
+
+func _show_shop() -> void:
+	_active_panel = "shop"
+	var shop: Dictionary = GameData.shops().get("travelling_merchant", {})
+	_panel_title.text = str(shop.get("name", "Merchant"))
+	_panel_body.text = ""
+	_clear_panel_actions()
+	_panel_actions.add_child(UiTheme.ink_label("\"%s\"" % str(shop.get("greeting", "Welcome!")), 14))
+	_panel_actions.add_child(_coin_row(Stats.gold(_character)))
+	var weapons := GameData.weapons()
+	for weapon_id in shop.get("stock", []):
+		var weapon: Dictionary = weapons.get(str(weapon_id), {})
+		if weapon.is_empty():
+			continue
+		var price := int(weapon.get("price", 10))
+		var owned := Stats.owned_weapons(_character).has(str(weapon_id))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var text := "%s\n%s\n%s" % [str(weapon.get("name", weapon_id)), _weapon_line(weapon), str(weapon.get("description", ""))]
+		var label := UiTheme.ink_label(text, 14)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var button := Button.new()
+		button.text = "Owned" if owned else "Buy %d" % price
+		button.disabled = owned or Stats.gold(_character) < price
+		button.custom_minimum_size = Vector2(92, 40)
+		button.pressed.connect(_buy_weapon.bind(str(weapon_id), price))
+		row.add_child(button)
+		_panel_actions.add_child(row)
+
+
+func _buy_weapon(weapon_id: String, price: int) -> void:
+	if Stats.gold(_character) < price or Stats.owned_weapons(_character).has(weapon_id):
+		return
+	Stats.add_gold(_character, -price)
+	Stats.add_weapon(_character, weapon_id)
+	Store.save_character(_character)
+	_update_gold()
+	_toast("Bought %s" % str(GameData.weapons().get(weapon_id, {}).get("name", weapon_id)))
+	_show_shop()
+
+
 func _map_text() -> String:
 	var lines: PackedStringArray = []
 	lines.append("World: %s" % str(_world_record.get("name", "?")))
@@ -1001,6 +1291,21 @@ func _map_text() -> String:
 
 
 func _process(delta: float) -> void:
+	if _island != null and _player != null and not _traveling:
+		_island.world_now = Time.get_unix_time_from_system()
+		_reveal_timer += delta
+		if _reveal_timer >= 0.3:
+			_reveal_timer = 0.0
+			_reveal_now()
+		_save_timer += delta
+		if _save_timer >= SAVE_INTERVAL:
+			_save_timer = 0.0
+			if _state_dirty:
+				_save_world_now()
+		if _shop_open and _island.nearest_in_group("merchants", _player.global_position, 150.0) == null:
+			_shop_open = false
+			if _active_panel == "shop":
+				_close_panel()
 	_debug_timer += delta
 	if _debug_timer < 0.5 or _debug_label == null or _island == null:
 		return
@@ -1020,9 +1325,6 @@ func _process(delta: float) -> void:
 	)
 
 
-# --- Combat results: life, death, experience ---------------------------------
-
-
 func _on_health_changed(_current: int, _maximum: int) -> void:
 	_update_life_bar()
 
@@ -1036,6 +1338,15 @@ func _update_life_bar() -> void:
 	value_label.text = "%d/%d" % [_player.health, _player.max_health]
 
 
+func _on_mana_changed(current: float, maximum: int) -> void:
+	if _mana_row == null:
+		return
+	var bar: Control = _mana_row.get_meta("bar")
+	var value_label: Label = _mana_row.get_meta("value_label")
+	bar.set_progress(int(current), maximum)
+	value_label.text = "%d/%d" % [int(current), maximum]
+
+
 func _update_level_label() -> void:
 	if _level_label != null:
 		_level_label.text = "Lv %d" % Stats.level(_character)
@@ -1043,10 +1354,20 @@ func _update_level_label() -> void:
 
 func _on_enemy_died(enemy: Node2D) -> void:
 	var reward: int = enemy.xp_reward
+	var rules := GameData.rules()
+	var gold_reward := randi_range(int(rules.get("slime_gold_min", 1)), int(rules.get("slime_gold_max", 3)))
+	Stats.add_gold(_character, gold_reward)
+	_update_gold()
+	FloatingText.spawn(
+		_player.get_parent(), enemy.global_position + Vector2(0, -20), "+%d" % gold_reward, Color(1.0, 0.85, 0.3), 24, 40.0, 1.0
+	)
 	var levels := Stats.add_xp(_character, reward)
 	if levels > 0:
-		# Levelling up raises maximum life and heals fully.
+		# Levelling up raises maximum life and mana and heals fully.
 		_player.set_health_values(Stats.max_life(_character))
+		_player.set_mana_values(Stats.max_mana(_character))
+		var spark: Dictionary = Stats.spell("spark")
+		_player.set_spell(spark, Stats.spell_damage(_character, spark))
 		FloatingText.spawn(
 			_player.get_parent(),
 			_player.global_position + Vector2(-40, -60),
@@ -1111,6 +1432,10 @@ func _on_respawn_pressed() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_handle_back()
+	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if _island != null and _player != null:
+			_save_world_now()
+			Store.save_character(_character)
 
 
 ## Closes the topmost overlay. With nothing open it does nothing (it does not

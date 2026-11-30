@@ -97,3 +97,65 @@ static func spend_point(character: Dictionary, stat: String) -> bool:
 	character["stats"] = stats
 	character["unspent_points"] = unspent_points(character) - 1
 	return true
+
+
+# --- Gold, weapons, items and spells -------------------------------------------
+
+
+static func gold(character: Dictionary) -> int:
+	return int(character.get("gold", 0))
+
+
+static func add_gold(character: Dictionary, amount: int) -> void:
+	character["gold"] = maxi(0, gold(character) + amount)
+
+
+## Ids of the weapons the character owns. Everyone starts with the short sword.
+static func owned_weapons(character: Dictionary) -> Array:
+	var owned: Array = character.get("weapons", [])
+	if not owned.has(DEFAULT_WEAPON):
+		owned = [DEFAULT_WEAPON] + owned
+	return owned
+
+
+static func add_weapon(character: Dictionary, weapon_id: String) -> void:
+	var owned := owned_weapons(character).duplicate()
+	if not owned.has(weapon_id):
+		owned.append(weapon_id)
+	character["weapons"] = owned
+
+
+static func equip_weapon(character: Dictionary, weapon_id: String) -> bool:
+	if not owned_weapons(character).has(weapon_id):
+		return false
+	character["equipped_weapon"] = weapon_id
+	return true
+
+
+## Item id -> how many the character carries.
+static func items(character: Dictionary) -> Dictionary:
+	var carried: Dictionary = character.get("items", {})
+	return carried
+
+
+static func item_count(character: Dictionary, item_id: String) -> int:
+	return int(items(character).get(item_id, 0))
+
+
+static func add_item(character: Dictionary, item_id: String, amount: int = 1) -> void:
+	var carried: Dictionary = items(character)
+	carried[item_id] = maxi(0, item_count(character, item_id) + amount)
+	if int(carried[item_id]) == 0:
+		carried.erase(item_id)
+	character["items"] = carried
+
+
+static func spell(spell_id: String) -> Dictionary:
+	var all_spells := GameData.spells()
+	return all_spells.get(spell_id, {})
+
+
+## Damage of one cast of a spell.
+static func spell_damage(character: Dictionary, spell_data: Dictionary) -> int:
+	var scaled := float(spell_data.get("damage", 1)) + attribute(character, "intelligence") * float(spell_data.get("intelligence_scale", 0.0))
+	return maxi(1, roundi(scaled))

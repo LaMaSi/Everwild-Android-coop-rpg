@@ -8,12 +8,24 @@ extends Node2D
 
 signal exit_entered(info: Dictionary)
 signal enemy_died(enemy: Node2D)
+## Something about the island changed (an enemy died, a tree fell, a plant was
+## picked, the map was uncovered): the world should be saved soon.
+signal state_changed
 
 const BiomesScript = preload("res://scripts/world/biomes.gd")
 const PropScript = preload("res://scripts/world/prop.gd")
 const GateScript = preload("res://scripts/world/exit_gate.gd")
 const LocationScript = preload("res://scripts/world/location.gd")
 const SlimeScript = preload("res://scripts/world/slime.gd")
+const PlantScript = preload("res://scripts/world/plant.gd")
+const MerchantScript = preload("res://scripts/world/merchant_camp.gd")
+## How long (in real seconds) things stay gone before they come back. 0 = never.
+const SLIME_RESPAWN := 1200.0
+const PLANT_RESPAWN := 600.0
+const TREE_RESPAWN := 0.0
+const PLANT_DENSITY := 0.007
+const DECOR_DENSITY := 0.07
+const DECOR_VARIANTS := 8
 
 const TILE := 32
 const WATER := 0
@@ -31,6 +43,21 @@ var rows := 0
 var gen_ms := 0
 var prop_count := 0
 var enemy_count := 0
+var plant_count := 0
+## What has changed on this island so far (set by the world before generating; a
+## reference to the dictionary that gets saved). Keys: killed, chopped, harvested,
+## merchant, seen.
+var state: Dictionary = {}
+## The current time in seconds, to tell whether things have come back yet.
+var world_now := 0.0
+## Whose map to uncover (the player's character id).
+var character_id := ""
+## The exit the player arrives by (-1 for the island centre).
+var arrival_exit := -1
+## The chance that a travelling merchant is camping here (1.0 forces one).
+var merchant_chance := 0.4
+var merchant_tile := Vector2i(-1, -1)
+var merchant_is_new := false
 
 var _grid := PackedByteArray()
 var _rng := RandomNumberGenerator.new()
@@ -42,12 +69,20 @@ var _spawn_tiles: Dictionary = {}
 var _reserved: Array = []
 var _center_spawn := Vector2i.ZERO
 var _location_tiles: Array = []
+var _decor_layer: TileMapLayer
+var _variety_rng := RandomNumberGenerator.new()
+var _prop_tiles := {}
+var _seen := PackedByteArray()
 
 
 func _init() -> void:
 	_tile_layer = TileMapLayer.new()
 	_tile_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_tile_layer)
+	# Small ground details (grass tufts, pebbles, flowers) lie on top of the ground.
+	_decor_layer = TileMapLayer.new()
+	_decor_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(_decor_layer)
 	# Characters and props live here so they are drawn in y-order.
 	_entities = Node2D.new()
 	_entities.y_sort_enabled = true
@@ -63,14 +98,24 @@ func generate() -> void:
 	rows = int(spec["rows"])
 	_biome = BiomesScript.get_biome(str(spec["biome"]))
 	_rng.seed = int(spec["seed"])
+	# Separate random streams for the decoration, so adding or changing it never
+	# moves the trees, enemies and places that were already generated.
+	_variety_rng.seed = int(spec["seed"]) + 13
+	if world_now <= 0.0:
+		world_now = Time.get_unix_time_from_system()
 	_make_land()
 	_build_tiles()
+	_build_decor()
 	_build_coast_collision()
 	_choose_center_spawn()
 	_place_exits()
 	_place_locations()
 	_scatter_props()
+	_scatter_logs()
+	_place_plants()
 	_place_enemies()
+	_maybe_place_merchant()
+	_restore_seen()
 	gen_ms = Time.get_ticks_msec() - started
 
 
@@ -115,9 +160,14 @@ func location_tiles() -> Array:
 
 
 func nearest_location(pos: Vector2, radius: float) -> Node2D:
+	return nearest_in_group("locations", pos, radius)
+
+
+## The closest node of a group (such as "plants" or "merchants") within `radius`.
+func nearest_in_group(group_name: String, pos: Vector2, radius: float) -> Node2D:
 	var best: Node2D = null
 	var best_distance := radius
-	for node in get_tree().get_nodes_in_group("locations"):
+	for node in get_tree().get_nodes_in_group(group_name):
 		var distance: float = node.global_position.distance_to(pos)
 		if distance < best_distance:
 			best_distance = distance
@@ -411,9 +461,27 @@ func _place_locations() -> void:
 			break
 
 
+## True if the thing with this id was removed and has not come back yet.
+func _gone(stamps: Dictionary, uid: int, respawn_seconds: float) -> bool:
+	var key := str(uid)
+	if not stamps.has(key):
+		return false
+	if respawn_seconds <= 0.0:
+		return true
+	return world_now - float(stamps[key]) < respawn_seconds
+
+
+func _state_dict(key: String) -> Dictionary:
+	if not state.has(key):
+		state[key] = {}
+	return state[key]
+
+
 func _scatter_props() -> void:
 	var tree_density: float = float(_biome["tree_density"])
 	var rock_density: float = float(_biome["rock_density"])
+	var pine_share: float = float(_biome.get("pine_share", 0.3))
+	var chopped: Dictionary = _state_dict("chopped")
 	for y in rows:
 		for x in cols:
 			if _kind(x, y) != GROUND:
@@ -423,19 +491,111 @@ func _scatter_props() -> void:
 				continue
 			if not _interior(x, y, 1) or _near_reserved(Vector2i(x, y), 5.0):
 				continue
-			var prop = PropScript.new()
-			prop.kind = "tree" if roll < tree_density else "rock"
-			prop.biome_id = str(spec["biome"])
 			var jitter := Vector2(_rng.randf_range(-8.0, 8.0), _rng.randf_range(-6.0, 6.0))
+			var prop_kind := "rock"
+			if roll < tree_density:
+				prop_kind = "pine" if _variety_rng.randf() < pine_share else "tree"
+			else:
+				var pick := _variety_rng.randf()
+				prop_kind = "rock" if pick < 0.5 else ("rock2" if pick < 0.8 else "rock3")
+			var uid := y * cols + x
+			_prop_tiles[uid] = true
+			if (prop_kind == "tree" or prop_kind == "pine") and _gone(chopped, uid, TREE_RESPAWN):
+				continue
+			var prop = PropScript.new()
+			prop.kind = prop_kind
+			prop.uid = uid
+			prop.biome_id = str(spec["biome"])
 			prop.position = _snap(Vector2((x + 0.5) * TILE, (y + 1) * TILE - 4) + jitter)
+			prop.felled.connect(_on_prop_felled)
 			_entities.add_child(prop)
 			prop_count += 1
+
+
+func _on_prop_felled(uid: int) -> void:
+	_state_dict("chopped")[str(uid)] = world_now
+	state_changed.emit()
+
+
+## Fallen logs here and there.
+func _scatter_logs() -> void:
+	var density: float = float(_biome.get("log_density", 0.0015))
+	for y in rows:
+		for x in cols:
+			if _kind(x, y) != GROUND or _variety_rng.randf() >= density:
+				continue
+			var uid := y * cols + x
+			if _prop_tiles.has(uid) or not _interior(x, y, 1) or _near_reserved(Vector2i(x, y), 5.0):
+				continue
+			_prop_tiles[uid] = true
+			var log_prop = PropScript.new()
+			log_prop.kind = "log"
+			log_prop.biome_id = str(spec["biome"])
+			log_prop.position = _snap(Vector2((x + 0.5) * TILE, (y + 1) * TILE - 4))
+			_entities.add_child(log_prop)
+			prop_count += 1
+
+
+## Small ground details on a second tile layer: cheap, no collision.
+func _build_decor() -> void:
+	var path := "res://assets/world/decor_%s.png" % str(spec["biome"])
+	if not ResourceLoader.exists(path):
+		return
+	var source := TileSetAtlasSource.new()
+	source.texture = load(path)
+	source.texture_region_size = Vector2i(TILE, TILE)
+	for i in DECOR_VARIANTS:
+		source.create_tile(Vector2i(i, 0))
+	var tileset := TileSet.new()
+	tileset.tile_size = Vector2i(TILE, TILE)
+	tileset.add_source(source, 0)
+	_decor_layer.tile_set = tileset
+	var decor_rng := RandomNumberGenerator.new()
+	decor_rng.seed = int(spec["seed"]) + 29
+	for y in rows:
+		for x in cols:
+			if _kind(x, y) == GROUND and decor_rng.randf() < DECOR_DENSITY:
+				_decor_layer.set_cell(Vector2i(x, y), 0, Vector2i(decor_rng.randi() % DECOR_VARIANTS, 0))
+
+
+## Herbs, mushrooms and berries that can be picked up.
+func _place_plants() -> void:
+	var kinds: Array = _biome.get("plants", [])
+	if kinds.is_empty():
+		return
+	var plant_rng := RandomNumberGenerator.new()
+	plant_rng.seed = int(spec["seed"]) + 7
+	var picked: Dictionary = _state_dict("harvested")
+	for y in rows:
+		for x in cols:
+			if _kind(x, y) != GROUND or plant_rng.randf() >= PLANT_DENSITY:
+				continue
+			var kind_index := plant_rng.randi() % kinds.size()
+			var jitter := Vector2(plant_rng.randf_range(-6.0, 6.0), plant_rng.randf_range(-4.0, 4.0))
+			var uid := y * cols + x
+			if _prop_tiles.has(uid) or not _interior(x, y, 1) or _near_reserved(Vector2i(x, y), 4.0):
+				continue
+			if _gone(picked, uid, PLANT_RESPAWN):
+				continue
+			var plant = PlantScript.new()
+			plant.plant_id = str(kinds[kind_index])
+			plant.uid = uid
+			plant.position = _snap(Vector2((x + 0.5) * TILE, (y + 0.8) * TILE) + jitter)
+			plant.harvested.connect(_on_plant_harvested)
+			_entities.add_child(plant)
+			plant_count += 1
+
+
+func _on_plant_harvested(plant: Node2D) -> void:
+	_state_dict("harvested")[str(plant.uid)] = world_now
+	state_changed.emit()
 
 
 ## Scatters slimes over the island, well away from the start, the exits and the
 ## locations (so arriving is always safe).
 func _place_enemies() -> void:
 	var wanted := maxi(3, int(float(cols * rows) / 700.0))
+	var killed: Dictionary = _state_dict("killed")
 	var placed := 0
 	for attempt in wanted * 40:
 		if placed >= wanted:
@@ -445,13 +605,164 @@ func _place_enemies() -> void:
 		var tile := Vector2i(x, y)
 		if _kind(x, y) != GROUND or not _interior(x, y, 1) or _near_reserved(tile, 10.0):
 			continue
+		var uid := placed
+		placed += 1
+		if _gone(killed, uid, SLIME_RESPAWN):
+			continue
 		var slime = SlimeScript.new()
+		slime.uid = uid
 		slime.position = tile_center(tile)
 		slime.died.connect(_on_enemy_died)
 		_entities.add_child(slime)
-		placed += 1
-	enemy_count = placed
+		enemy_count += 1
 
 
 func _on_enemy_died(enemy: Node2D) -> void:
+	_state_dict("killed")[str(enemy.uid)] = world_now
+	state_changed.emit()
 	enemy_died.emit(enemy)
+
+
+# --- The travelling merchant (a random event) --------------------------------
+
+
+## Sometimes a merchant camps on the island for a while. Once one has appeared it
+## stays (also when you leave and come back) until its time is up.
+func _maybe_place_merchant() -> void:
+	var record: Dictionary = _state_dict("merchant")
+	var present := record.has("tile") and world_now < float(record.get("expires", 0.0))
+	if not present:
+		if world_now < float(record.get("next_roll", 0.0)) and merchant_chance < 1.0:
+			return
+		var chance := RandomNumberGenerator.new()
+		chance.randomize()
+		if chance.randf() >= merchant_chance:
+			record["next_roll"] = world_now + 90.0
+			return
+		var chosen := _pick_merchant_tile(chance)
+		if chosen.x < 0:
+			return
+		record = {"tile": chosen.y * cols + chosen.x, "expires": world_now + 900.0, "next_roll": world_now + 2400.0}
+		state["merchant"] = record
+		merchant_is_new = true
+		state_changed.emit()
+	var index := int(record["tile"])
+	var tile := Vector2i(index % cols, int(float(index) / float(cols)))
+	var camp = MerchantScript.new()
+	camp.position = tile_center(tile)
+	_clear_area(camp.position, Vector2(130, 70))
+	_entities.add_child(camp)
+	merchant_tile = tile
+	_reserved.append(tile)
+
+
+## A spot a short walk from where the player arrives.
+func _pick_merchant_tile(chance: RandomNumberGenerator) -> Vector2i:
+	var anchor: Vector2i = spawn_tile(arrival_exit)
+	for attempt in 400:
+		var near := attempt < 250
+		var distance := chance.randf_range(11.0, 22.0) if near else chance.randf_range(5.0, 34.0)
+		var angle := chance.randf() * TAU
+		var tile := anchor + Vector2i(roundi(cos(angle) * distance), roundi(sin(angle) * distance))
+		if not _in_bounds(tile.x, tile.y) or _kind(tile.x, tile.y) != GROUND:
+			continue
+		if not _interior(tile.x, tile.y, 4) or _near_reserved(tile, 8.0):
+			continue
+		return tile
+	return Vector2i(-1, -1)
+
+
+## Removes props, plants and enemies from the ground where a camp is going to stand.
+func _clear_area(center: Vector2, half_size: Vector2) -> void:
+	for child in _entities.get_children():
+		if not child is Node2D:
+			continue
+		var offset: Vector2 = (child as Node2D).position - center
+		if absf(offset.x) < half_size.x and absf(offset.y) < half_size.y:
+			if child.is_in_group("players") or child is Area2D:
+				continue
+			child.queue_free()
+
+
+# --- What the player has seen (for the map) ----------------------------------
+
+
+## Marks every tile inside the given area (around the player, as large as the
+## screen) as seen. Returns true if something new was uncovered.
+func reveal_around(center: Vector2, half_extent: Vector2) -> bool:
+	if _seen.size() != cols * rows:
+		_seen.resize(cols * rows)
+	var x0 := maxi(0, int((center.x - half_extent.x) / TILE))
+	var x1 := mini(cols - 1, int((center.x + half_extent.x) / TILE))
+	var y0 := maxi(0, int((center.y - half_extent.y) / TILE))
+	var y1 := mini(rows - 1, int((center.y + half_extent.y) / TILE))
+	var changed := false
+	for y in range(y0, y1 + 1):
+		var base := y * cols
+		for x in range(x0, x1 + 1):
+			if _seen[base + x] == 0:
+				_seen[base + x] = 1
+				changed = true
+	return changed
+
+
+func is_seen(tile: Vector2i) -> bool:
+	return _in_bounds(tile.x, tile.y) and _seen.size() == cols * rows and _seen[_idx(tile.x, tile.y)] == 1
+
+
+## Stores the uncovered part of the map in the island's saved state.
+func save_seen() -> void:
+	if _seen.size() != cols * rows or character_id == "":
+		return
+	var bytes := PackedByteArray()
+	bytes.resize((cols * rows + 7) >> 3)
+	for i in _seen.size():
+		if _seen[i] == 1:
+			bytes[i >> 3] = bytes[i >> 3] | (1 << (i & 7))
+	_state_dict("seen")[character_id] = Marshalls.raw_to_base64(bytes)
+	state_changed.emit()
+
+
+func _restore_seen() -> void:
+	_seen.resize(cols * rows)
+	_seen.fill(0)
+	var saved: Dictionary = _state_dict("seen")
+	if character_id == "" or not saved.has(character_id):
+		return
+	var bytes := Marshalls.base64_to_raw(str(saved[character_id]))
+	for i in _seen.size():
+		if (i >> 3) < bytes.size() and (bytes[i >> 3] & (1 << (i & 7))) != 0:
+			_seen[i] = 1
+
+
+## A small picture of the island: one pixel per tile, only where the player has been.
+func map_image() -> Image:
+	var image := Image.create(cols, rows, false, Image.FORMAT_RGBA8)
+	var hidden := Color(0.05, 0.04, 0.06, 1.0)
+	var water: Color = (_biome["water"] as Array)[0]
+	var shore: Color = (_biome["shore"] as Array)[0]
+	var ground: Color = (_biome["ground"] as Array)[0]
+	image.fill(hidden)
+	for y in rows:
+		for x in cols:
+			if _seen.size() != cols * rows or _seen[_idx(x, y)] == 0:
+				continue
+			var kind := _kind(x, y)
+			image.set_pixel(x, y, water.darkened(0.25) if kind == WATER else (shore if kind == SHORE else ground.darkened(0.12)))
+	return image
+
+
+## Things to show on the map: exits, places and the merchant, each with whether
+## the player has seen that spot yet.
+func map_markers() -> Array:
+	var markers: Array = []
+	for exit_info in spec["exits"]:
+		var tile: Vector2i = gate_tile(int(exit_info["id"]))
+		if tile.x >= 0:
+			markers.append({"kind": "exit", "tile": tile, "label": "To " + str(exit_info["to_name"]), "seen": is_seen(tile)})
+	for node in get_tree().get_nodes_in_group("locations"):
+		var location_tile := Vector2i(int(node.position.x / TILE), int(node.position.y / TILE))
+		markers.append({"kind": str(node.kind), "tile": location_tile, "label": str(node.display_name), "seen": is_seen(location_tile)})
+	if merchant_tile.x >= 0:
+		markers.append({"kind": "merchant", "tile": merchant_tile, "label": "Merchant", "seen": is_seen(merchant_tile)})
+	return markers

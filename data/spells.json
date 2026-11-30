@@ -1,0 +1,14 @@
+{
+  "_note": "Spells. Damage is damage + (intelligence x intelligence_scale). speed and range are in pixels.",
+  "spells": {
+    "spark": {
+      "name": "Spark",
+      "mana": 4,
+      "damage": 3,
+      "intelligence_scale": 0.8,
+      "speed": 240,
+      "range": 230,
+      "cooldown": 0.45
+    }
+  }
+}

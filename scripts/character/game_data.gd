@@ -64,3 +64,27 @@ static func palette() -> Array:
 	if data is Dictionary and data.has("colors"):
 		return data["colors"]
 	return []
+
+
+## All items from data/items.json, by id.
+static func items() -> Dictionary:
+	var data = load_json("res://data/items.json")
+	if data is Dictionary and data.has("items"):
+		return data["items"]
+	return {}
+
+
+## All spells from data/spells.json, by id.
+static func spells() -> Dictionary:
+	var data = load_json("res://data/spells.json")
+	if data is Dictionary and data.has("spells"):
+		return data["spells"]
+	return {}
+
+
+## The sellers from data/shops.json, by id.
+static func shops() -> Dictionary:
+	var data = load_json("res://data/shops.json")
+	if data is Dictionary and data.has("shops"):
+		return data["shops"]
+	return {}

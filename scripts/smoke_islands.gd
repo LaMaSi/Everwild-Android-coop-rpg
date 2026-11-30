@@ -13,8 +13,15 @@ func _ready() -> void:
 	for spec in world["islands"]:
 		var island = IslandScript.new()
 		island.spec = spec
+		island.merchant_chance = 1.0
+		island.character_id = "smoke"
+		island.state = {}
 		add_child(island)
 		island.generate()
+		island.reveal_around(Vector2(island.cols * 16, island.rows * 16), Vector2(200, 240))
+		island.save_seen()
+		island.map_image()
+		var markers: Array = island.map_markers()
 		var start: Vector2i = island.spawn_tile(-1)
 		var problems: PackedStringArray = []
 		for exit_info in spec["exits"]:
@@ -23,6 +30,8 @@ func _ready() -> void:
 				problems.append("exit %d was not placed" % int(exit_info["id"]))
 			elif not island.is_reachable(start, gate):
 				problems.append("exit %d is not reachable" % int(exit_info["id"]))
+		if island.merchant_tile.x < 0:
+			problems.append("the merchant was not placed")
 		var places: Array = island.location_tiles()
 		if places.size() != (spec["locations"] as Array).size():
 			problems.append("only %d of %d locations placed" % [places.size(), (spec["locations"] as Array).size()])
@@ -30,8 +39,8 @@ func _ready() -> void:
 			if not island.is_reachable(start, tile):
 				problems.append("a location is not reachable")
 		print(
-			"SMOKE island %s %dx%d gen=%d ms props=%d slimes=%d problems=%s"
-			% [spec["name"], island.cols, island.rows, island.gen_ms, island.prop_count, island.enemy_count, str(problems)]
+			"SMOKE island %s %dx%d gen=%d ms props=%d slimes=%d plants=%d markers=%d problems=%s"
+			% [spec["name"], island.cols, island.rows, island.gen_ms, island.prop_count, island.enemy_count, island.plant_count, markers.size(), str(problems)]
 		)
 		if not problems.is_empty():
 			failures += 1

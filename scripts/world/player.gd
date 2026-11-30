@@ -6,9 +6,14 @@ extends CharacterBody2D
 ## network). Life, damage taken, knockback and the weapon swing live here.
 
 signal health_changed(current: int, maximum: int)
+signal mana_changed(current: float, maximum: int)
 signal died
 
 const FloatingText = preload("res://scripts/world/floating_text.gd")
+const SpellBoltScript = preload("res://scripts/world/spell_bolt.gd")
+const DODGE_SPEED := 330.0
+const DODGE_TIME := 0.18
+const DODGE_COOLDOWN := 0.75
 const SPEED := 140.0
 const WEAPON_DIR := "res://assets/weapons/"
 const BASE_OFFSET_Y := -14.0
@@ -28,6 +33,12 @@ var is_dead := false
 ## The equipped weapon (an entry of data/weapons.json) and the damage of one hit.
 var weapon: Dictionary = {}
 var attack_damage := 3
+## Mana for spells, and the spell that the spell button casts.
+var mana := 10.0
+var max_mana := 10
+var mana_regen := 0.7
+var spell: Dictionary = {}
+var spell_damage := 3
 
 var _sprite: Sprite2D
 var _weapon_node: Node2D
@@ -35,6 +46,11 @@ var _weapon_sprite: Sprite2D
 var _held_sprite: Sprite2D
 var _hand := DEFAULT_HAND
 var _trail_timer := 0.0
+var _spell_cooldown := 0.0
+var _dodge_time := 0.0
+var _dodge_cooldown := 0.0
+var _dodge_dir := Vector2.DOWN
+var _ghost_timer := 0.0
 var _anim_time := 0.0
 var _was_moving := false
 var _attack_cooldown := 0.0
@@ -89,10 +105,39 @@ func set_weapon(new_weapon: Dictionary, damage: int) -> void:
 	var path := WEAPON_DIR + str(new_weapon.get("sprite", "short_sword")) + ".png"
 	if _weapon_sprite != null and ResourceLoader.exists(path):
 		_weapon_sprite.texture = load(path)
+		_weapon_sprite.offset = Vector2(0, -_weapon_sprite.texture.get_height() / 2.0)
 	# The carried weapon is a smaller picture at the same pixel size as the swing.
 	var held_path := WEAPON_DIR + str(new_weapon.get("held_sprite", new_weapon.get("sprite", "short_sword"))) + ".png"
 	if _held_sprite != null and ResourceLoader.exists(held_path):
 		_held_sprite.texture = load(held_path)
+		_held_sprite.offset = Vector2(0, -_held_sprite.texture.get_height() / 2.0)
+
+
+func set_mana_values(maximum: int, current: float = -1.0) -> void:
+	max_mana = maximum
+	mana = float(maximum) if current < 0.0 else clampf(current, 0.0, float(maximum))
+	mana_changed.emit(mana, max_mana)
+
+
+func set_spell(new_spell: Dictionary, damage: int) -> void:
+	spell = new_spell
+	spell_damage = damage
+
+
+## Restores life or mana (from a herb or berries).
+func heal(amount: int) -> void:
+	if is_dead or amount <= 0:
+		return
+	health = mini(max_health, health + amount)
+	health_changed.emit(health, max_health)
+	FloatingText.spawn(get_parent(), global_position + Vector2(0, -34), "+%d" % amount, Color(0.5, 1.0, 0.55))
+
+
+func restore_mana(amount: int) -> void:
+	if is_dead or amount <= 0:
+		return
+	mana = minf(float(max_mana), mana + float(amount))
+	mana_changed.emit(mana, max_mana)
 
 
 func set_health_values(maximum: int, current: int = -1) -> void:
@@ -104,6 +149,8 @@ func set_health_values(maximum: int, current: int = -1) -> void:
 ## Brings the player back after dying, with full life and a moment of safety.
 func respawn() -> void:
 	is_dead = false
+	mana = float(max_mana)
+	mana_changed.emit(mana, max_mana)
 	health = max_health
 	_invulnerable = 1.5
 	_knockback = Vector2.ZERO
@@ -124,6 +171,41 @@ func take_damage(amount: int, from_direction: Vector2) -> void:
 		is_dead = true
 		_weapon_node.visible = false
 		died.emit()
+
+
+## A quick roll in the direction the player is moving (or facing, if standing
+## still). The player cannot be hurt while rolling.
+func dodge() -> void:
+	if is_dead or _dodge_cooldown > 0.0 or _dodge_time > 0.0:
+		return
+	var direction := (move_input + _keyboard_direction()).normalized()
+	_dodge_dir = direction if direction.length() > 0.1 else facing
+	_dodge_time = DODGE_TIME
+	_dodge_cooldown = DODGE_COOLDOWN
+	_invulnerable = maxf(_invulnerable, DODGE_TIME + 0.08)
+	_ghost_timer = 0.0
+
+
+## Casts the spell: a bolt of energy in the facing direction. Costs mana.
+func cast_spell() -> bool:
+	if is_dead or _spell_cooldown > 0.0 or spell.is_empty():
+		return false
+	var cost := float(spell.get("mana", 4))
+	if mana < cost:
+		FloatingText.spawn(get_parent(), global_position + Vector2(0, -34), "No mana", Color(0.6, 0.7, 1.0))
+		_spell_cooldown = 0.3
+		return false
+	mana -= cost
+	mana_changed.emit(mana, max_mana)
+	_spell_cooldown = float(spell.get("cooldown", 0.45))
+	var bolt := SpellBoltScript.new()
+	bolt.direction = facing
+	bolt.speed = float(spell.get("speed", 240.0))
+	bolt.max_distance = float(spell.get("range", 230.0))
+	bolt.damage = spell_damage
+	bolt.position = get_parent().to_local(global_position + Vector2(0, -10) + facing * 14.0)
+	get_parent().add_child(bolt)
+	return true
 
 
 ## Swings the equipped weapon in the direction the player faces.
@@ -172,7 +254,14 @@ func _apply_hits(angle: float, arc: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
+	_spell_cooldown = maxf(0.0, _spell_cooldown - delta)
+	_dodge_cooldown = maxf(0.0, _dodge_cooldown - delta)
 	_swinging = maxf(0.0, _swinging - delta)
+	if not is_dead and mana < float(max_mana):
+		var before := int(mana)
+		mana = minf(float(max_mana), mana + mana_regen * delta)
+		if int(mana) != before:
+			mana_changed.emit(mana, max_mana)
 	_invulnerable = maxf(0.0, _invulnerable - delta)
 	_flash = maxf(0.0, _flash - delta)
 	if is_dead:
@@ -181,7 +270,14 @@ func _physics_process(delta: float) -> void:
 	var direction := move_input + _keyboard_direction()
 	if direction.length() > 0.1:
 		facing = direction.normalized()
-	if _knockback_time > 0.0:
+	if _dodge_time > 0.0:
+		_dodge_time -= delta
+		velocity = _dodge_dir * DODGE_SPEED
+		_ghost_timer -= delta
+		if _ghost_timer <= 0.0:
+			_ghost_timer = 0.035
+			_spawn_ghost()
+	elif _knockback_time > 0.0:
 		_knockback_time -= delta
 		velocity = _knockback
 	else:
@@ -269,4 +365,19 @@ func _spawn_trail() -> void:
 	add_child(ghost)
 	var tween := ghost.create_tween()
 	tween.tween_property(ghost, "modulate:a", 0.0, 0.17)
+	tween.tween_callback(ghost.queue_free)
+
+
+## A fading copy of the character, so a roll leaves a short streak behind it.
+func _spawn_ghost() -> void:
+	var ghost := Sprite2D.new()
+	ghost.texture = _sprite.texture
+	ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ghost.flip_h = _sprite.flip_h
+	ghost.offset = _sprite.offset
+	ghost.global_position = global_position
+	ghost.modulate = Color(0.8, 0.9, 1.0, 0.45)
+	get_parent().add_child(ghost)
+	var tween := ghost.create_tween()
+	tween.tween_property(ghost, "modulate:a", 0.0, 0.2)
 	tween.tween_callback(ghost.queue_free)

@@ -50,3 +50,13 @@ The solo loop (1) is small and unblocks everything. Co-op (2) is the game's reas
 it should shape the later systems and be tested early. Loot, the settlement and the dungeon
 (3 to 5) then turn the walking-and-fighting prototype into an adventure with a goal. Co-op
 mechanics (6) need the combat, items and dungeon to exist before they can be designed well.
+
+## Added in v0.19 (unverified until CI + playtest)
+- Dodge roll, Spark spell with MP use and regeneration.
+- Island changes (killed slimes, felled trees, picked plants, uncovered map) are saved in the world.
+- Snowy trees with snow on top of each leaf sphere, needle trees, rock/log/decor variants.
+- Map panel showing only the parts of the island you have seen.
+- Inventory with coin counter, weapons (Equip) and items (Use); coins from slimes.
+- Short sword (starting) and Long sword (reach, slower swing).
+- Travelling merchant event: camp with tent, campfire, crates and wagon; sells the Long sword.
+- Harvestable plants (Interact) that respawn.

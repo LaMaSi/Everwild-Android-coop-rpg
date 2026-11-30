@@ -1,0 +1,10 @@
+{
+  "_note": "What each kind of seller offers. Weapon ids are from data/weapons.json; the price is the weapon's own price.",
+  "shops": {
+    "travelling_merchant": {
+      "name": "Travelling merchant",
+      "greeting": "Fine blades, honest prices. I will be gone by nightfall.",
+      "stock": ["long_sword"]
+    }
+  }
+}

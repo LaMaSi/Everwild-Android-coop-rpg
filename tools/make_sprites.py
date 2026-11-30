@@ -254,6 +254,17 @@ def werewolf():
     return g, a, b
 
 
+def merchant():
+    hat = (110, 70, 40)
+    g = base(SKIN, (60, 110, 70), (110, 70, 40), (90, 70, 50), (60, 40, 30))
+    rect(g, 4, 3, 11, 3, hat)
+    rect(g, 5, 2, 10, 2, hat)
+    px(g, [(10, 4), (5, 4)], (200, 180, 140))
+    rect(g, 6, 7, 9, 8, (190, 170, 135))  # a bushy moustache and beard
+    rect(g, 6, 9, 9, 12, (225, 215, 190))  # an apron
+    return g, area((4, 8, 5, 10), (10, 8, 11, 10)), area((4, 2, 11, 3))
+
+
 SPRITES = {
     "adventurer": adventurer,
     "long_hair": long_hair,
@@ -266,6 +277,7 @@ SPRITES = {
     "bard_f": lambda: bard(True),
     "demon": demon,
     "werewolf": werewolf,
+    "merchant": merchant,
 }
 
 previews = []

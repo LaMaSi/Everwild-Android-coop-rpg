@@ -54,5 +54,8 @@
   "points_per_level": 2,
   "stat_cap": 10,
   "xp_base": 20,
-  "xp_step": 10
+  "xp_step": 10,
+  "slime_gold_min": 2,
+  "slime_gold_max": 4,
+  "mana_regen_per_second": 0.7
 }

@@ -1,20 +1,36 @@
 extends StaticBody2D
-## A solid object placed in an island: "tree", "rock", or "npc" (a standing
-## character sprite). Origin is at the object's base so y-sorting works.
-## Trees and rocks are pixel art at the same pixel size as the characters.
-## Trees can be chopped down: each hit shakes the tree and knocks off leaves, and
-## after enough hits it falls over and leaves a stump.
+## A solid object placed in an island. Kinds: "tree", "pine" (needle tree),
+## "rock", "rock2" (tall boulder), "rock3" (small stones), "log", and "npc" (a
+## standing character sprite). Origin is at the object's base so y-sorting works.
+## Trees and pines can be chopped down: each hit shakes the tree and knocks off
+## needles or leaves, and after enough hits it falls over and leaves a stump.
+
+signal felled(uid: int)
 
 const SPRITE_DIR := "res://assets/sprites/"
 const WORLD_DIR := "res://assets/world/"
-const TREE_HEALTH := 10
-const LEAF_COLORS := {"grass": Color(0.20, 0.46, 0.22), "snow": Color(0.86, 0.91, 0.96)}
+const HEALTH := {"tree": 10, "pine": 8}
+const COLLISION := {
+	"tree": Vector2(12, 8),
+	"pine": Vector2(10, 8),
+	"rock": Vector2(20, 12),
+	"rock2": Vector2(14, 10),
+	"rock3": Vector2(24, 8),
+	"log": Vector2(24, 8),
+}
+const LEAF_COLORS := {
+	"tree": {"grass": Color(0.20, 0.46, 0.22), "snow": Color(0.95, 0.97, 1.0)},
+	"pine": {"grass": Color(0.12, 0.36, 0.22), "snow": Color(0.90, 0.94, 1.0)},
+}
 
 var kind := "tree"
 var sprite_id := ""
 ## The biome decides which picture is used ("grass" or "snow").
 var biome_id := "grass"
-var health := TREE_HEALTH
+## A number that stays the same for this object every time the island is built
+## (so a chopped tree can be remembered).
+var uid := 0
+var health := 10
 
 var _sprite: Sprite2D
 var _shape: CollisionShape2D
@@ -23,17 +39,12 @@ var _base_offset := Vector2.ZERO
 
 
 func _ready() -> void:
+	health = int(HEALTH.get(kind, 10))
 	_shape = CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
-	match kind:
-		"tree":
-			rect.size = Vector2(12, 8)
-		"rock":
-			rect.size = Vector2(20, 12)
-		_:
-			rect.size = Vector2(14, 8)
+	rect.size = COLLISION.get(kind, Vector2(14, 8))
 	_shape.shape = rect
-	_shape.position = Vector2(0, -4)
+	_shape.position = Vector2(0, -rect.size.y * 0.5)
 	add_child(_shape)
 
 	_sprite = Sprite2D.new()
@@ -46,7 +57,7 @@ func _ready() -> void:
 		_sprite.offset = Vector2(0, -_sprite.texture.get_height() / 2.0)
 	_base_offset = _sprite.offset
 	add_child(_sprite)
-	if kind == "tree":
+	if HEALTH.has(kind):
 		add_to_group("destructibles")
 
 
@@ -60,7 +71,7 @@ func _picture(picture_kind: String) -> Texture2D:
 
 ## Called by the player's weapon swing.
 func take_damage(amount: int, from_direction: Vector2, _knockback: float = 0.0) -> void:
-	if _destroyed or kind != "tree":
+	if _destroyed or not HEALTH.has(kind):
 		return
 	health -= amount
 	_shake()
@@ -81,7 +92,8 @@ func _shake() -> void:
 func _knock_off_leaves() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var color: Color = LEAF_COLORS.get(biome_id, LEAF_COLORS["grass"])
+	var colors: Dictionary = LEAF_COLORS.get(kind, LEAF_COLORS["tree"])
+	var color: Color = colors.get(biome_id, colors["grass"])
 	for i in 6:
 		var speck := ColorRect.new()
 		speck.color = color if i % 3 != 0 else Color(0.40, 0.28, 0.16)
@@ -102,6 +114,7 @@ func _fall(from_direction: Vector2) -> void:
 	_destroyed = true
 	remove_from_group("destructibles")
 	_shape.set_deferred("disabled", true)
+	felled.emit(uid)
 	var side := 1.0 if from_direction.x >= 0.0 else -1.0
 	var tween := create_tween()
 	tween.set_parallel(true)

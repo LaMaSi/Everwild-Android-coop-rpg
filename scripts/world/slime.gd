@@ -24,6 +24,8 @@ const WANDER_SPEED := 45.0
 const PERSONAL_SPACE := 30.0
 const PUSH_SPEED := 110.0
 
+## Stays the same every time the island is built (so a slain slime is remembered).
+var uid := 0
 var max_health := 6
 var health := 6
 var contact_damage := 2

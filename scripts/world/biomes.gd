@@ -16,6 +16,9 @@ const BIOMES := {
 		"rock": [Color(0.50, 0.50, 0.52), Color(0.62, 0.62, 0.64)],
 		"tree_density": 0.05,
 		"rock_density": 0.012,
+		"pine_share": 0.25,
+		"log_density": 0.002,
+		"plants": ["herb", "mushroom", "berries"],
 	},
 	"snow":
 	{
@@ -25,10 +28,13 @@ const BIOMES := {
 		"ground":
 		[Color(0.93, 0.95, 0.98), Color(0.89, 0.92, 0.97), Color(0.96, 0.97, 1.00), Color(0.91, 0.94, 0.98)],
 		"trunk": Color(0.30, 0.22, 0.16),
-		"canopy": [Color(0.18, 0.34, 0.30), Color(0.86, 0.91, 0.96), Color(0.22, 0.38, 0.34)],
+		"canopy": [Color(0.16, 0.36, 0.30), Color(0.19, 0.41, 0.33), Color(0.13, 0.31, 0.26)],
 		"rock": [Color(0.58, 0.62, 0.68), Color(0.90, 0.93, 0.97)],
 		"tree_density": 0.04,
 		"rock_density": 0.015,
+		"pine_share": 0.6,
+		"log_density": 0.0015,
+		"plants": ["frostbloom", "snow_mushroom", "winterberry"],
 	},
 }
 

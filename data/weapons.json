@@ -12,7 +12,24 @@
       "sprite": "short_sword",
       "knockback": 250,
       "pivot_offset": 10,
-      "held_sprite": "short_sword_held"
+      "held_sprite": "short_sword_held",
+      "price": 12,
+      "description": "Quick and light. Your starting weapon."
+    },
+    "long_sword": {
+      "name": "Long Sword",
+      "damage": 5,
+      "strength_scale": 0.7,
+      "reach": 64,
+      "arc_degrees": 95,
+      "swing_time": 0.3,
+      "cooldown": 0.85,
+      "knockback": 320,
+      "pivot_offset": 12,
+      "sprite": "long_sword",
+      "held_sprite": "long_sword_held",
+      "price": 30,
+      "description": "Longer reach and a heavier hit, but a slower swing."
     }
   }
 }
