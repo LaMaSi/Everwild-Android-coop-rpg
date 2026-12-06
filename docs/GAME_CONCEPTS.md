@@ -139,3 +139,42 @@ A concept is its verb. Before building a whole game, build a **toy**: 30 minutes
 only tests the verb, with cheap art. For A: one island, four Notes, three puzzle objects.
 For D: a cart grid with eight goods and a spark. For B: steering a boat around a rock together.
 The test: do both players want to keep playing after the task is done?
+
+---
+
+## Critic's ranking and my recommendation (round 3)
+
+Ranking for this owner and this build situation: **A Marginalia, B Drifthouse, C Hearthkeepers,
+D Freight & Fire, E Hearthhold.** E is the literal Fallout-style settlement and the most work
+for the least novelty; D is a courier puzzle, not "a life of two adventurers"; C is a defence
+loop that serves the experimenter poorly.
+
+**Recommended: Marginalia, with the page-turn from Drifthouse, and two optional layers later.**
+
+- **Marginalia is the engine.** The player edits tags directly, so emergence is something the
+  player writes, not just watches. It is one tap on one thing, so it is one-handed by nature.
+- **The biggest danger is the "menu in disguise".** If annotating means tap, scroll a list of
+  eight, pay ink, the real-time calm dies. Mitigation: the **quill loadout**. You ink three or
+  four Notes into your quill at home (that is your build, and a real decision), and in the field
+  you tap a target with the active Note and flick to swap. No list in the field.
+- **A second danger is a dominant Note.** Every Note has a price that shows (Warm dries things
+  out and makes you hungry; Wet draws creatures; Heavy slows you; Slick makes you slide too), and
+  ink is limited, so the same Note every time is not free.
+- **Page-turn (from Drifthouse).** Every island page has a visible clock: the ink dries, the page
+  closes. What is not bound into your Scroll or carried out is left on the page. This is the
+  island pulse and the small, previewed, unrecoverable loss in one mechanism, with no corpse-run.
+  A lost village is a torn page: it cannot come back, but its survivors and recipes bleed onto
+  other pages.
+- **Later layers, not in the first slice:** **Tending** (you raise one living thing at home whose
+  temperament depends on what you feed it and where you walk it; it greets you by name, so
+  "feeling at home" becomes a relationship) and **Lending** (all power is on loan from people and
+  places, with a condition and a due deed; a contracts system with a reason for permanent
+  consequences).
+
+### The 30-minute toy (to test the verb)
+One flat room: a fire, three grass patches, a pond, a wooden door, a crate and one wandering
+creature. Two players, three Notes (Dry, Wet, Warm) in a quill loadout, a small ink bar. Goal:
+get both players and the crate out through the door. It works if the players improvise (wet the
+grass to stop the fire, then dry it to burn the door). It does not work if they all solve it one
+obvious way, or if opening the Note picker breaks the flow. Run it before building anything else.
+If it fails, the fallback is Drifthouse's sailing verb.
