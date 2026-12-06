@@ -167,8 +167,8 @@ Without this the adventure is a commute between two menus. Three ideas:
   short time and with a reason: the builder's bench needs a rare find the runner brings back,
   the runner's next trip needs a tool the builder makes, and the experimenter's Test Yard
   discoveries become the builder's blueprints. They meet and the game gives a "while you were
-  away" summary. Only the home island's safe spaces run at the same time as an expedition
-  never does, which keeps the host phone's load small.
+  away" summary. Splitting only happens in the home island's safe spaces, never during an
+  expedition, which keeps the host phone's load small.
 - **Trading.** Hand over or throw an item to the partner, a shared stash at home, personal packs
   on the road.
 - **One-handed.** Movement on a floating thumb stick or tap-to-move; abilities in the thumb arc;
